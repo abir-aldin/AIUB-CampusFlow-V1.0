@@ -672,32 +672,3 @@ select:focus {
   .room-location-grid{grid-template-columns:1fr 1fr}
   .room-location-grid>div:last-child{grid-column:1/-1}
 }
-
-
-/* Desktop Hover Effects */
-@media (hover: hover) and (pointer: fine) {
-  .card:hover {
-    transform: translateY(-7px);
-    box-shadow: 0 15px 35px rgba(0,0,0,.15);
-  }
-}
-
-/* Mobile Touch Effects */
-@media (hover: none) and (pointer: coarse) {
-  .card:active {
-    transform: scale(.97);
-  }
-}
-
-/* Smooth Animation */
-.card {
-  transition: transform .25s ease,
-              box-shadow .25s ease;
-}
-
-/* Accessibility */
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
-}
