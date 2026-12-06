@@ -63,6 +63,3 @@ The original importer recognizes common headers, including Course Code, Course N
 - `NAVIGATION-LOGIC.md`: room-code parsing and walking-direction rules
 - `tests/navigation.test.cjs`: automated room parsing, route and previous-class tests (run with `node --test tests/navigation.test.cjs`)
 
-## Limitations / competition preparation
-
-Real AIUB course offering and official campus floor plans were not supplied. The room-code and lift/stairs logic follows the user's stated convention and should be checked against the official room-number format before competition use. Building-to-building walking directions are general sign-following instructions, not a surveyed indoor map. Rooms with fewer than three digits cannot have a floor inferred by this rule. Before submission, test with official semester data and check Excel/PNG on a normal internet-connected browser. The app is a responsive website, not a native APK. The schedule solver is bounded and runs on the main thread, so large offerings may take time. No live GPS indoor routing, live study-space availability, registration portal integration or transport feeds are provided. The original project's authorship is retained; CampusFlow adds features on top of that codebase.
