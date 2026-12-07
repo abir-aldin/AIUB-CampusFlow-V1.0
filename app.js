@@ -751,11 +751,24 @@ function campusDays(schedule){return new Set(schedule.flatMap(r=>meetings(r).map
 function preferencePenalty(schedule,early,late,preferred){
   return schedule.flatMap(meetings).reduce((n,m)=>n+(early===null?0:Math.max(0,early-m.start))+(late===null?0:Math.max(0,m.end-late))+(preferred.length&&!preferred.includes(m.day)?120:0),0);
 }
+
+// Read the latest live commute duration without depending on a removed form input.
+function getCommuteTravelMinutes(){
+  try{
+    const getter=window.CF_getCommuteTravelMinutes;
+    if(typeof getter!=='function')return 0;
+    const value=Number(getter());
+    return Number.isFinite(value)&&value>0?value:0;
+  }catch(e){
+    return 0;
+  }
+}
+
 function sortSchedulesByGap(list){
   const mode=$('rankMode')?.value||'gap';
   const early=timeValue($('earliest')?.value),late=timeValue($('latest')?.value);
   const preferred=[...document.querySelectorAll('#preferredDays input:checked')].map(x=>x.value);
-  const trip=2*Math.max(0,Number($('travelMinutes')?.value||60));
+  const trip=2*getCommuteTravelMinutes();
   const scores=new Map(list.map(s=>[s,{...scheduleGap(s),days:campusDays(s),penalty:preferencePenalty(s,early,late,preferred),sig:signature(s)}]));
   list.sort((a,b)=>{
     const ga=scores.get(a),gb=scores.get(b);
@@ -1003,7 +1016,7 @@ function generate(more=false){
   }
 
   const pref=$('pref').value;
-  const generationKey=JSON.stringify([min,max,codes.slice().sort(),signature(fixedSections),pref,$('rankMode').value,$('earliest').value,$('latest').value,[...document.querySelectorAll('#preferredDays input:checked')].map(x=>x.value),$('travelMinutes').value]);
+  const generationKey=JSON.stringify([min,max,codes.slice().sort(),signature(fixedSections),pref,$('rankMode').value,$('earliest').value,$('latest').value,[...document.querySelectorAll('#preferredDays input:checked')].map(x=>x.value),getCommuteTravelMinutes()]);
   if(more&&lastGenerationKey!==generationKey)more=false;
   lastGenerationKey=generationKey;
   for(const arr of options){

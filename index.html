@@ -217,17 +217,35 @@
 <section id="routinePage" class="cf-page hidden"><div class="page-heading"><span class="eyebrow">REGISTRATION & ROUTINES</span><h1>My routines</h1><p>Keep draft schedules separate from your actual registered routine.</p></div><div id="savedList"></div><div id="editor" class="hidden card"></div><div id="activeRoutine"></div></section>
 <section id="navigatePage" class="cf-page hidden"><div class="page-heading"><span class="eyebrow">CAMPUS WAYFINDING</span><h1>Find your next room</h1><p>Building, floor and walking steps are inferred automatically from your previous and next class rooms.</p></div><div id="nextNavigation"></div><section class="card"><h2>Automatic room lookup</h2><p class="hint">Choose any room in your active final routine. Building and floor are detected from the room number; no manual directory setup is required.</p><label class="field">Find a room<select id="roomSelect"></select></label><div id="roomDetails"></div><p><a href="https://www.google.com/maps/search/?api=1&query=American+International+University+Bangladesh" target="_blank" rel="noopener noreferrer">Open AIUB in Google Maps ↗</a></p></section></section>
 <section id="commutePage" class="cf-page hidden">
-<div class="page-heading"><span class="eyebrow">LIVE ROUTE & DEPARTURE</span><h1>Smart commute</h1><p>Use your current location to compare available Google Routes and estimate when to leave for AIUB.</p></div>
-<section class="card live-commute-card">
-<div class="live-commute-top"><div><span class="eyebrow">DESTINATION</span><h2>AIUB Campus</h2><p class="hint">American International University-Bangladesh, Kuratoli, Dhaka</p></div><span class="live-route-badge">Manual refresh</span></div>
-<div class="live-commute-settings"><div class="live-setting"><span>Safety buffer</span><strong>10 minutes</strong></div><div class="live-setting"><span>Route selection</span><strong>Fastest available ETA</strong></div><div class="live-setting"><span>Traffic updates</span><strong>Only when you refresh</strong></div></div>
-<div class="live-commute-actions"><button id="detectCommute" class="primary" type="button">◎ Detect location & find best route</button><button id="refreshCommute" type="button" disabled>↻ Refresh route</button></div>
-<p id="commuteStatus" class="hint" role="status" aria-live="polite">Your location is only requested when you press the button. It is not saved in CampusFlow.</p>
-<div id="commuteLiveResult"></div>
-<div class="grid commute-routine-picker"><label>Routine for weekly estimate<select id="commuteRoutine"></select></label></div>
-<div id="commuteResults"></div>
-<p class="hint commute-disclaimer">Route modes are compared when Google Routes returns an available result. CampusFlow selects the shortest returned travel duration; this is not a claim that Google Maps itself recommends that mode. Public transport availability and two-wheeler coverage depend on Google data for the area.</p>
-</section></section>
+<div class="page-heading">
+  <span class="eyebrow">TIME & COST</span>
+  <h1>Commute smarter</h1>
+  <p>Enter your usual one-way travel time and cost. CampusFlow will calculate your weekly commute and when to leave for your next class.</p>
+</div>
+<section class="card manual-commute-card">
+  <h2>My commute details</h2>
+  <div class="grid manual-commute-grid">
+    <label>Single-trip travel (minutes)
+      <input id="travelMinutes" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="e.g. 45">
+      <small>Enter the time for one journey to campus.</small>
+    </label>
+    <label>Single-trip cost (BDT)
+      <input id="travelCost" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 75">
+      <small>Enter the cost for one journey.</small>
+    </label>
+    <label>Routine to compare
+      <select id="commuteRoutine"></select>
+      <small>Choose your active routine or a saved draft.</small>
+    </label>
+  </div>
+  <div class="manual-commute-buffer">
+    <span class="buffer-icon">＋</span>
+    <span><strong>10-minute safety buffer</strong><small>Automatically added to your one-way travel time when calculating Home Page departure time.</small></span>
+  </div>
+  <div id="commuteResults"></div>
+  <small class="hint">Your commute settings are saved on this device. No GPS, Google Maps API, or backend connection is required.</small>
+</section>
+</section>
 </main>
 <nav class="bottom-nav" aria-label="Main navigation"><button data-go="home" class="active"><span>⌂</span>Home</button><button data-go="planner"><span>▦</span>Planner</button><button data-go="routine"><span>✓</span>Routine</button><button data-go="navigate"><span>⌖</span>Navigate</button><button data-go="commute"><span>↔</span>Commute</button></nav><div id="toast" role="status" aria-live="polite"></div>
 
@@ -271,7 +289,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="app.js"></script>
-<script src="commute-config.js"></script>
 <script src="campusflow.js"></script>
 <script src="planner-ui.js"></script>
 </body>

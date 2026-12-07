@@ -10,7 +10,7 @@ A mobile-first, browser-based campus companion built on the original AIUB Course
 2. Recommended: serve the folder locally using VS Code Live Server, or run `python -m http.server 8000` and open `http://localhost:8000` in a browser.
 3. Click **Planner → Try sample course data** to test without an official Excel file. You can also import `demo-data.csv`.
 4. For real schedules, upload your semester's official course offering `.xlsx`, `.xls` or `.csv`.
-5. No account, installation, build step, API key or backend is required. Internet is required to load SheetJS for Excel and html2canvas for PNG export; CSV and built-in demo data work without those libraries.
+5. No account, installation, build step, API key or backend is required. Commute time and cost are entered manually by each user and saved in that browser. Internet is required to load SheetJS for Excel and html2canvas for PNG export; CSV and built-in demo data work without those libraries.
 
 GitHub Pages: put these files in the root of a repository, choose Settings → Pages → Deploy from a branch → main / root. Open the deployed URL after GitHub completes the deployment. No deployment was performed as part of this ZIP.
 
@@ -63,3 +63,11 @@ The original importer recognizes common headers, including Course Code, Course N
 - `NAVIGATION-LOGIC.md`: room-code parsing and walking-direction rules
 - `tests/navigation.test.cjs`: automated room parsing, route and previous-class tests (run with `node --test tests/navigation.test.cjs`)
 
+
+
+## Manual commute settings
+- Users enter their single-trip travel time (minutes) and single-trip cost (BDT) on the Commute page.
+- The values are saved locally in the browser.
+- Weekly travel time and cost are calculated from the selected routine's campus days, with two one-way journeys per campus day.
+- The Home dashboard calculates the suggested leave time using the entered one-way travel time plus a fixed 10-minute safety buffer.
+- No GPS permission, Google Routes API, API key, or backend server is needed.

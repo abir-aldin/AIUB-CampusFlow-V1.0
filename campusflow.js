@@ -4,20 +4,36 @@ const dayNames={SU:'Sunday',M:'Monday',T:'Tuesday',W:'Wednesday',R:'Thursday',F:
 const dayOrder=Object.keys(dayNames);
 const clone=x=>JSON.parse(JSON.stringify(x));
 let storageFailed=false;
-let state={drafts:[],active:null,directory:[],theme:'light',commute:{travelMinutes:null,travelCost:0,singleTrip:true,safetyBuffer:10,routeMode:null,routeDistanceMeters:null,routeUpdatedAt:null,routeLabel:null}};
+let state={drafts:[],active:null,directory:[],theme:'light',commute:{travelMinutes:null,travelCost:null,singleTrip:true,safetyBuffer:10}};
 try{
   const data=JSON.parse(localStorage.getItem(CF_KEY)||'null');
   if(data&&Array.isArray(data.drafts)){
     const savedCommute={...(data.commute||{})};
     if(savedCommute.singleTrip!==true){
-      if(Number.isFinite(Number(savedCommute.travelMinutes))) savedCommute.travelMinutes=Math.max(0,Number(savedCommute.travelMinutes)/2);
+      if(savedCommute.travelMinutes!==null&&savedCommute.travelMinutes!==undefined&&Number.isFinite(Number(savedCommute.travelMinutes))){
+        savedCommute.travelMinutes=Math.max(0,Number(savedCommute.travelMinutes)/2);
+      }
+      if(savedCommute.travelCost!==null&&savedCommute.travelCost!==undefined&&Number.isFinite(Number(savedCommute.travelCost))){
+        savedCommute.travelCost=Math.max(0,Number(savedCommute.travelCost)/2);
+      }
       savedCommute.singleTrip=true;
     }
-    if(!savedCommute.routeUpdatedAt) savedCommute.travelMinutes=null;
-    state={...state,...data,commute:{...state.commute,...savedCommute,safetyBuffer:10}};
+    // A previous Google route snapshot is not treated as a user-entered manual value.
+    if(savedCommute.routeUpdatedAt){
+      savedCommute.travelMinutes=null;
+      savedCommute.travelCost=null;
+    }
+    delete savedCommute.routeMode;
+    delete savedCommute.routeDistanceMeters;
+    delete savedCommute.routeUpdatedAt;
+    delete savedCommute.routeLabel;
+    delete savedCommute.routeOptions;
+    delete savedCommute.googleMapsUrl;
+    state={...state,...data,commute:{...state.commute,...savedCommute,singleTrip:true,safetyBuffer:10}};
     try{localStorage.setItem(CF_KEY,JSON.stringify(state));}catch(e){storageFailed=true;}
   }
 }catch(e){storageFailed=true;}
+
 
 let currentPage='home',offeringName='',editing=null,editorSchedule=[],editorOptions=[],roomSelection='',toastTimer;
 let toastActionHandler=null,dialogResolver=null,dialogPreviousFocus=null;
@@ -345,14 +361,14 @@ function renderDashboard(){
     const departureMinute=((rawDeparture%1440)+1440)%1440;
     const departureDay=dayNames[dayOrder[(dayOrder.indexOf(c.day)+departureDayOffset+14)%7]];
     const departureTime=formatTimeValue(departureMinute);
-    const statusText=oneWay===null?'Set up Live Smart Commute to calculate':departureIn>0
+    const statusText=oneWay===null?'Enter your commute time in Commute':departureIn>0
       ? `Leave in ${countdownText(departureIn)}`
       : minutesUntilNext<=0 ? 'Class is starting now' : 'Leave now';
     const dayText=departureDayOffset===0?'Today':departureDayOffset===1?'Tomorrow':departureDay;
     departureHtml=`
       <span class="departure-status">${esc(statusText)}</span>
-      <strong class="departure-value">${esc(departureTime)}</strong>
-      <span class="departure-meta">${esc(dayText)} · ${oneWay===null?'Live route estimate required':`Route ${Math.ceil(routeMinutes)} min + ${COMMUTE_BUFFER_MINUTES} min safety buffer`}</span>`;
+      <strong class="departure-value">${esc(oneWay===null?'—':departureTime)}</strong>
+      <span class="departure-meta">${oneWay===null?'Enter single-trip travel time on the Commute page':`${esc(dayText)} · ${Math.ceil(routeMinutes)} min travel + ${COMMUTE_BUFFER_MINUTES} min safety buffer`}</span>`;
   }
 
   let currentClassHtml='';
@@ -402,7 +418,7 @@ function renderDashboard(){
       </div>
       <div class="metric-grid">
         ${metric('Campus days',stats.days+' / week')}
-        ${metric('Weekly commute',Number.isFinite(Number(m.travelMinutes))&&Number(m.travelMinutes)>0?Math.round(stats.days*2*(Number(m.travelMinutes)+COMMUTE_BUFFER_MINUTES))+' min':'Not calculated')}
+        ${metric('Weekly commute',Number.isFinite(Number(m.travelMinutes))&&Number(m.travelMinutes)>0?Math.round(stats.days*2*Number(m.travelMinutes))+' min':'Not calculated')}
         ${metric('Weekly class gaps',stats.gap+' min')}
         ${metric('Courses',stats.courses)}
       </div>
@@ -567,78 +583,74 @@ function showRoom(room){
 }
 $('roomSelect').onchange=e=>showRoom(e.target.value);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b&&b.dataset.room){roomSelection=b.dataset.room;go('navigate');}});
-const AIUB_DESTINATION_ADDRESS='American International University-Bangladesh, Kuratoli, Dhaka, Bangladesh';
 const COMMUTE_BUFFER_MINUTES=10;
-let lastCommuteOrigin=null;
-let commuteBusy=false;
-function commuteApiUrl(){return String(window.CF_COMMUTE_API_URL||'').trim()||'/api/commute';}
-function routeModeLabel(mode){return ({DRIVE:'Car',TWO_WHEELER:'Motorcycle',TRANSIT:'Public transport'})[mode]||'Google route';}
-function formatDurationMinutes(seconds){
-  const mins=Math.max(1,Math.ceil(Number(seconds||0)/60)),h=Math.floor(mins/60),m=mins%60;
-  return h?`${h} hr ${m} min`:`${m} min`;
-}
-function setCommuteStatus(message,isError=false){
-  const el=$('commuteStatus');el.textContent=message;el.classList.toggle('commute-error',!!isError);
-}
-function renderCommuteLiveResult(){
-  const m=state.commute,result=$('commuteLiveResult');
-  if(!Number.isFinite(Number(m.travelMinutes))||!m.routeUpdatedAt){
-    result.innerHTML='<div class="live-route-empty"><strong>No live route estimate yet</strong><span>Press “Detect location & find best route” to request your location and calculate the current journey time.</span></div>';return;
-  }
-  const when=new Date(m.routeUpdatedAt);
-  const distance=Number.isFinite(Number(m.routeDistanceMeters))?`${(Number(m.routeDistanceMeters)/1000).toFixed(1)} km`:'Distance unavailable';
-  const mapsUrl=m.googleMapsUrl||('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(AIUB_DESTINATION_ADDRESS));
-  result.innerHTML=`<div class="live-route-result">
-    <div class="live-route-result-head"><span class="eyebrow">FASTEST AVAILABLE GOOGLE ROUTE</span><span class="live-route-mode">${esc(routeModeLabel(m.routeMode))}</span></div>
-    <div class="live-route-time">${esc(formatDurationMinutes(Number(m.travelMinutes)*60))}</div>
-    <div class="live-route-meta">${esc(distance)} · ${esc(when.toLocaleString())}</div>
-    <div class="live-route-actions"><a href="${esc(mapsUrl)}" target="_blank" rel="noopener noreferrer">Open route in Google Maps ↗</a></div>
-    ${Array.isArray(m.routeOptions)&&m.routeOptions.length?`<details class="route-options"><summary>Available route estimates</summary><ul>${m.routeOptions.map(o=>`<li><span>${esc(routeModeLabel(o.mode))}</span><strong>${esc(formatDurationMinutes(o.durationSeconds))}</strong></li>`).join('')}</ul></details>`:''}
-    </div>`;
-}
 function renderCommute(){
   const sel=$('commuteRoutine'),prev=sel.value;
   sel.innerHTML=`<option value="">Choose a routine</option>${state.active?'<option value="active">Active final routine</option>':''}${state.drafts.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}`;
   sel.value=[...sel.options].some(o=>o.value===prev)&&prev?prev:state.active?'active':state.drafts[0]?.id||'';
-  renderCommuteLiveResult();updateCommute();$('refreshCommute').disabled=!lastCommuteOrigin;
+
+  const travelInput=$('travelMinutes');
+  const costInput=$('travelCost');
+  if(document.activeElement!==travelInput) travelInput.value=state.commute.travelMinutes??'';
+  if(document.activeElement!==costInput) costInput.value=state.commute.travelCost??'';
+  updateCommute();
+}
+function saveCommuteSettings(){
+  const travelRaw=$('travelMinutes').value.trim();
+  const costRaw=$('travelCost').value.trim();
+  const travelValue=travelRaw===''?null:Number(travelRaw);
+  const costValue=costRaw===''?null:Number(costRaw);
+  state.commute={
+    ...state.commute,
+    travelMinutes:travelValue===null?null:(Number.isFinite(travelValue)?Math.max(0,travelValue):null),
+    travelCost:costValue===null?null:(Number.isFinite(costValue)?Math.max(0,costValue):null),
+    singleTrip:true,
+    safetyBuffer:COMMUTE_BUFFER_MINUTES
+  };
+  persist();
+  updateCommute();
+  renderDashboard();
 }
 function updateCommute(){
-  const d=$('commuteRoutine').value==='active'?state.active:state.drafts.find(r=>r.id===$('commuteRoutine').value);
-  if(!d){$('commuteResults').innerHTML='<p class="hint">Save a draft or final routine to see the weekly commute estimate.</p>';return;}
-  const days=campusDays(d.schedule),trip=Number(state.commute.travelMinutes);
-  if(!Number.isFinite(trip)||trip<=0){$('commuteResults').innerHTML='<p class="hint">Get a live route estimate first. Weekly travel time will be calculated automatically.</p>';return;}
-  const weeklyMinutes=days*2*(trip+COMMUTE_BUFFER_MINUTES),fmt=x=>Number(x.toFixed(1)).toLocaleString('en-US');
-  $('commuteResults').innerHTML=`<h3>${esc(d.name)}</h3>
-    <div class="metric-grid">${metric('Campus days',days+' / week')}${metric('Weekly travel + buffer',fmt(weeklyMinutes/60)+' h')}${metric('Per campus day',fmt(2*(trip+COMMUTE_BUFFER_MINUTES))+' min')}</div>
-    <div class="commute-breakdown"><p><strong>Google route:</strong> ${esc(formatDurationMinutes(trip*60))} one way · ${esc(routeModeLabel(state.commute.routeMode))}</p><p><strong>Safety buffer:</strong> ${COMMUTE_BUFFER_MINUTES} min per departure</p><p><strong>Weekly estimate:</strong> ${days} return journey/journeys, based on this route snapshot</p></div>`;
+  const routineValue=$('commuteRoutine').value;
+  const d=routineValue==='active'?state.active:state.drafts.find(r=>r.id===routineValue);
+  const trip=Number(state.commute.travelMinutes);
+  const cost=Number(state.commute.travelCost);
+  const hasTrip=state.commute.travelMinutes!==null&&state.commute.travelMinutes!==undefined&&Number.isFinite(trip)&&trip>0;
+  const hasCost=state.commute.travelCost!==null&&state.commute.travelCost!==undefined&&Number.isFinite(cost)&&cost>=0;
+
+  if(!hasTrip){
+    $('commuteResults').innerHTML='<div class="commute-empty-state"><strong>Enter your single-trip travel time</strong><span>Your Home Page departure time and weekly commute estimate will be calculated after you enter your usual one-way travel time.</span></div>';
+    return;
+  }
+  if(!d){
+    $('commuteResults').innerHTML='<div class="commute-empty-state"><strong>Choose a routine to see your weekly estimate</strong><span>Your one-way commute time is saved. Select an active routine or save a draft to calculate weekly travel.</span></div>';
+    return;
+  }
+
+  const days=campusDays(d.schedule);
+  const weeklyTravelMinutes=Math.round(days*2*trip);
+  const weeklyCost=hasCost?days*2*cost:null;
+  const dailyTravelMinutes=Math.round(2*trip);
+  const money=value=>'৳'+Number(value).toLocaleString('en-BD',{maximumFractionDigits:2});
+  $('commuteResults').innerHTML=`
+    <h3 class="commute-summary-title">${esc(d.name)}</h3>
+    <div class="metric-grid manual-commute-metrics">
+      ${metric('Campus days',days+' / week')}
+      ${metric('Weekly travel time',weeklyTravelMinutes+' min')}
+      ${metric('Weekly travel cost',hasCost?money(weeklyCost):'Not entered')}
+    </div>
+    <div class="commute-breakdown">
+      <p><strong>Single-trip travel:</strong> ${esc(String(trip))} min</p>
+      <p><strong>Single-trip cost:</strong> ${hasCost?esc(money(cost)):'Not entered'}</p>
+      <p><strong>Daily return journey:</strong> ${dailyTravelMinutes} min${hasCost?' · '+esc(money(cost*2)):''}</p>
+      <p><strong>Home Page safety buffer:</strong> ${COMMUTE_BUFFER_MINUTES} min per departure</p>
+    </div>`;
 }
-async function requestLiveCommute(){
-  if(commuteBusy)return;
-  if(!navigator.geolocation){setCommuteStatus('This browser does not support location detection. Use a modern browser and allow location access.',true);return;}
-  commuteBusy=true;$('detectCommute').disabled=true;$('refreshCommute').disabled=true;setCommuteStatus('Requesting your current location…');
-  navigator.geolocation.getCurrentPosition(async position=>{
-    const origin={latitude:position.coords.latitude,longitude:position.coords.longitude};
-    lastCommuteOrigin=origin;setCommuteStatus('Checking available car, motorcycle and public-transport routes…');
-    try{
-      const response=await fetch(commuteApiUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin,destinationAddress:AIUB_DESTINATION_ADDRESS})});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||`Route service returned HTTP ${response.status}`);
-      if(!payload.bestRoute||!Number.isFinite(Number(payload.bestRoute.durationSeconds)))throw new Error('No route duration was returned for the available travel modes.');
-      const route=payload.bestRoute,originText=`${origin.latitude},${origin.longitude}`;
-      state.commute={...state.commute,travelMinutes:Number(route.durationSeconds)/60,travelCost:0,singleTrip:true,safetyBuffer:COMMUTE_BUFFER_MINUTES,routeMode:route.mode,routeDistanceMeters:Number(route.distanceMeters)||null,routeUpdatedAt:new Date().toISOString(),routeLabel:routeModeLabel(route.mode),routeOptions:Array.isArray(payload.options)?payload.options:[]};
-      state.commute.googleMapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(originText)+'&destination='+encodeURIComponent(AIUB_DESTINATION_ADDRESS)+'&travelmode='+({DRIVE:'driving',TWO_WHEELER:'driving',TRANSIT:'transit'}[route.mode]||'driving');
-      persist();renderCommuteLiveResult();updateCommute();renderDashboard();
-      setCommuteStatus(`Route updated manually. Fastest available result: ${routeModeLabel(route.mode)}. Raw GPS coordinates are not stored.`);
-    }catch(error){setCommuteStatus(error.message||'Unable to calculate a route. Check API configuration and try again.',true);}
-    finally{commuteBusy=false;$('detectCommute').disabled=false;$('refreshCommute').disabled=false;}
-  },error=>{
-    commuteBusy=false;$('detectCommute').disabled=false;$('refreshCommute').disabled=!lastCommuteOrigin;
-    const messages={1:'Location permission was denied. Allow location access in browser settings and try again.',2:'Your current location could not be determined. Check device location services.',3:'Location request timed out. Try again.'};
-    setCommuteStatus(messages[error.code]||'Unable to access your current location.',true);
-  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
-}
-$('detectCommute').onclick=requestLiveCommute;
-$('refreshCommute').onclick=requestLiveCommute;
+$('travelMinutes').addEventListener('input',saveCommuteSettings);
+$('travelCost').addEventListener('input',saveCommuteSettings);
+$('travelMinutes').addEventListener('change',saveCommuteSettings);
+$('travelCost').addEventListener('change',saveCommuteSettings);
 $('commuteRoutine').onchange=updateCommute;
 function refresh(){renderDashboard();renderRoutines();renderNavigation();renderCommute();}
 // Fictional data: identical structure to an upload; no official courses/rooms implied.
