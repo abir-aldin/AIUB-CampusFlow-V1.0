@@ -27,6 +27,89 @@ No deployment is performed by this ZIP itself.
 
 ## Features
 
+1. Planner and Schedule Generation
+
+- Upload course offerings using Excel (.xlsx, .xls) or CSV files.
+- Search and select courses easily.
+- Filter sections based on minimum and maximum student counts.
+- Choose preferred section combinations, including lower count, higher count, or varied combinations.
+- Select fixed courses and lock specific sections.
+- Generate multiple class schedules automatically.
+- Detect class-time conflicts and avoid overlapping schedules.
+- Rank schedules based on minimum class gaps, minimum campus days, or balanced preferences.
+- Set preferred class start times, finish times, and weekdays.
+- Generate additional schedules using the Create More option.
+- View weekly class timetables and download them as PNG images.
+
+2. Routine Management
+
+- Save multiple generated schedules as separate drafts.
+- View saved routines in weekly timetable format.
+- See multiple available sections that have the same class time before finalizing a routine.
+- View section numbers, student counts, classrooms, and faculty information when available.
+- Edit and select the actual registered sections before finalizing.
+- Check class-time conflicts before activating a routine.
+- Activate one final routine while keeping other saved drafts separate.
+- Manage active routines and saved drafts independently.
+
+3. Home Dashboard
+
+- View all classes scheduled for the current day.
+- See upcoming and ongoing classes based on the active routine.
+- Display a countdown for the next class.
+- Track current-class progress.
+- Calculate the estimated departure time from home.
+- Use manually entered commute time with an additional 10-minute safety buffer.
+- Display relevant class and departure information directly on the Home Page.
+
+4. Campus Navigation
+
+- Automatically identify building and floor information from supported room numbers.
+- Provide room lookup for classrooms included in the active routine.
+- Show guidance between previous and next class locations.
+- Provide stairs or lift instructions based on configured room-code rules.
+- Help students identify their next classroom more easily.
+
+5. Manual Commute Calculator
+
+- Allow users to enter their single-trip travel time in minutes.
+- Allow users to enter their single-trip travel cost in BDT.
+- Calculate weekly travel time based on the selected routine.
+- Calculate weekly commute costs based on the number of campus days.
+- Automatically calculate return-journey estimates using two one-way trips per campus day.
+- Add a fixed 10-minute safety buffer when calculating the suggested departure time.
+- Save commute settings locally in the user's browser.
+
+6. Progressive Web App (PWA)
+
+- Install AIUB CampusFlow directly on supported smartphones and computers.
+- Add the application to the device's Home Screen.
+- Use a standalone app interface without the normal browser address bar.
+- Support Android installation through Chrome.
+- Support iPhone installation through Safari's Add to Home Screen option.
+- Provide custom application icons for different devices.
+- Cache essential application files using a Service Worker.
+- Support limited offline functionality after the first successful online visit.
+
+7. Battery and Performance Optimization
+
+- Reduce unnecessary background activities.
+- Stop dashboard refresh timers when the application is in the background.
+- Refresh dashboard information when users return to the application.
+- Use foreground-only refresh for the Home and Navigation pages.
+- Optimize LocalStorage operations using debounced saving.
+- Reduce unnecessary network requests through service-worker caching.
+- Maintain the application's existing features while minimizing unnecessary resource usage.
+
+8. Data Storage and Privacy
+
+- Store routines, schedules, and commute settings in browser LocalStorage.
+- Keep user data on the current device and browser.
+- No account registration is required.
+- No Google Maps API or GPS tracking is required.
+- No backend server is required.
+- User data is not automatically synchronized between different devices.
+
 ### Planner and schedule generation
 
 - Import course offerings from Excel (`.xlsx`, `.xls`) or CSV, with drag-and-drop support.
