@@ -114,9 +114,6 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./service-worker.js', { scope: './' })
-        .then(registration => {
-          registration.update().catch(() => {});
-        })
         .catch(error => console.warn('CampusFlow offline support could not be registered:', error));
     });
   }

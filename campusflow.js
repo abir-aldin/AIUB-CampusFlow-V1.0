@@ -156,7 +156,7 @@ function persist(){
 }
 function savedNotice(text){if(persist())notify(text);}
 function offeringLoaded(filename){offeringName=filename;}
-function go(page){currentPage=page;document.querySelectorAll('.cf-page').forEach(el=>el.classList.toggle('hidden',el.id!==page+'Page'));document.querySelectorAll('.bottom-nav button').forEach(b=>{const on=b.dataset.go===page;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});refresh();window.scrollTo(0,0);}
+function go(page){currentPage=page;document.querySelectorAll('.cf-page').forEach(el=>el.classList.toggle('hidden',el.id!==page+'Page'));document.querySelectorAll('.bottom-nav button').forEach(b=>{const on=b.dataset.go===page;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});refresh();syncForegroundRefresh();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go);});
 const THEME_MODE_KEY='aiub-campusflow-theme-mode-v1';
 function getSystemTheme(){
@@ -622,14 +622,15 @@ function renderCommute(){
   }
   updateCommute();
 }
-function saveCommuteSettings(){
+let commuteSaveTimeout=null;
+let commuteSettingsDirty=false;
+
+function readManualCommuteInputs(){
   const travelRaw=$('travelMinutes').value.trim();
   const costRaw=$('travelCost').value.trim();
   const travelValue=travelRaw===''?null:Number(travelRaw);
   const costValue=costRaw===''?null:Number(costRaw);
 
-  // Rebuild this object instead of spreading the old live-route state.
-  // This deliberately removes leftover live-route fields from previous experiments.
   state.commute={
     travelMinutes:travelValue===null?null:(Number.isFinite(travelValue)?Math.max(0,travelValue):null),
     travelCost:costValue===null?null:(Number.isFinite(costValue)?Math.max(0,costValue):null),
@@ -637,13 +638,45 @@ function saveCommuteSettings(){
     safetyBuffer:COMMUTE_BUFFER_MINUTES,
     manualEntryVersion:1
   };
-
-  const saved=persist();
-  const status=$('commuteSaveStatus');
-  if(status)status.textContent=saved?'Saved on this device ✓':'Could not save. Check browser site-storage settings.';
-  updateCommute();
-  renderDashboard();
 }
+
+function setCommuteSaveStatus(message){
+  const status=$('commuteSaveStatus');
+  if(status)status.textContent=message;
+}
+
+function flushCommuteSettings(renderAfterSave=true){
+  if(commuteSaveTimeout!==null){
+    clearTimeout(commuteSaveTimeout);
+    commuteSaveTimeout=null;
+  }
+  if(!commuteSettingsDirty)return true;
+
+  readManualCommuteInputs();
+  const saved=persist();
+  commuteSettingsDirty=false;
+  setCommuteSaveStatus(saved?'Saved on this device ✓':'Could not save. Check browser site-storage settings.');
+
+  // Avoid expensive hidden-page rendering while the app is backgrounded.
+  if(renderAfterSave&&!document.hidden){
+    if(currentPage==='commute')updateCommute();
+    if(currentPage==='home')renderDashboard();
+  }
+  return saved;
+}
+
+function queueCommuteSettingsSave(){
+  readManualCommuteInputs();
+  commuteSettingsDirty=true;
+  setCommuteSaveStatus('Saving on this device…');
+
+  // Results update while the user is on the Commute page; persistence is batched.
+  if(currentPage==='commute')updateCommute();
+
+  if(commuteSaveTimeout!==null)clearTimeout(commuteSaveTimeout);
+  commuteSaveTimeout=setTimeout(()=>flushCommuteSettings(true),350);
+}
+
 function updateCommute(){
   const routineValue=$('commuteRoutine').value;
   const d=routineValue==='active'?state.active:state.drafts.find(r=>r.id===routineValue);
@@ -680,12 +713,12 @@ function updateCommute(){
       <p><strong>Home Page safety buffer:</strong> ${COMMUTE_BUFFER_MINUTES} min per departure</p>
     </div>`;
 }
-$('travelMinutes').addEventListener('input',saveCommuteSettings);
-$('travelCost').addEventListener('input',saveCommuteSettings);
-$('travelMinutes').addEventListener('change',saveCommuteSettings);
-$('travelCost').addEventListener('change',saveCommuteSettings);
-$('travelMinutes').addEventListener('blur',saveCommuteSettings);
-$('travelCost').addEventListener('blur',saveCommuteSettings);
+$('travelMinutes').addEventListener('input',queueCommuteSettingsSave);
+$('travelCost').addEventListener('input',queueCommuteSettingsSave);
+$('travelMinutes').addEventListener('change',()=>flushCommuteSettings(true));
+$('travelCost').addEventListener('change',()=>flushCommuteSettings(true));
+$('travelMinutes').addEventListener('blur',()=>flushCommuteSettings(true));
+$('travelCost').addEventListener('blur',()=>flushCommuteSettings(true));
 $('commuteRoutine').onchange=updateCommute;
 // Shared with app.js: the scheduler's Balanced ranking reads the user's manual one-way commute time.
 window.CF_getCommuteTravelMinutes=function(){
@@ -696,14 +729,10 @@ window.CF_getCommuteTravelMinutes=function(){
 
 // Mobile browsers may background or discard a tab quickly; commit the current input values first.
 function saveCommuteBeforeLeaving(){
-  const travel=$('travelMinutes');
-  const cost=$('travelCost');
-  if(travel&&cost)saveCommuteSettings();
+  // Input events already update in-memory state; only flush if a value changed.
+  if(commuteSettingsDirty)flushCommuteSettings(false);
 }
 window.addEventListener('pagehide',saveCommuteBeforeLeaving);
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden')saveCommuteBeforeLeaving();
-});
 
 function refresh(){
   renderDashboard();
@@ -716,6 +745,7 @@ function initializeCampusFlow(){
   try{
     refresh();
     campusFlowInitialised=true;
+    syncForegroundRefresh();
     if(storageFailed)notify('Browser storage is unavailable. Changes may not survive refresh.');
   }catch(error){
     console.error('CampusFlow initial render failed:',error);
@@ -728,20 +758,60 @@ if(document.readyState==='loading'){
 }else{
   requestAnimationFrame(initializeCampusFlow);
 }
+// Foreground-only refresh: no recurring timer runs while the PWA is hidden or on another page.
+let foregroundRefreshTimeout=null;
+function stopForegroundRefresh(){
+  if(foregroundRefreshTimeout!==null){
+    clearTimeout(foregroundRefreshTimeout);
+    foregroundRefreshTimeout=null;
+  }
+}
+function refreshForegroundView(){
+  if(document.hidden||!campusFlowInitialised)return;
+  try{
+    if(currentPage==='home')renderDashboard();
+    else if(currentPage==='navigate'&&document.activeElement?.id!=='roomSelect')renderNavigation();
+  }catch(error){
+    console.error('CampusFlow foreground refresh failed:',error);
+  }
+  syncForegroundRefresh();
+}
+function syncForegroundRefresh(){
+  stopForegroundRefresh();
+  if(!document.hidden&&campusFlowInitialised&&(currentPage==='home'||currentPage==='navigate')){
+    foregroundRefreshTimeout=setTimeout(refreshForegroundView,60000);
+  }
+}
+
 // Mobile browsers may restore pages from memory without a full reload.
 window.addEventListener('pageshow',()=>{
   if(campusFlowInitialised){
-    try{refresh();}catch(error){console.error('CampusFlow pageshow refresh failed:',error);}
+    try{
+      if(currentPage==='home')renderDashboard();
+      else if(currentPage==='navigate')renderNavigation();
+      else if(currentPage==='commute')renderCommute();
+    }catch(error){console.error('CampusFlow pageshow refresh failed:',error);}
+    syncForegroundRefresh();
   }else{
     initializeCampusFlow();
   }
 });
+
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&currentPage==='home'){
-    try{renderDashboard();}catch(error){console.error('CampusFlow visibility refresh failed:',error);}
+  if(document.hidden){
+    stopForegroundRefresh();
+    saveCommuteBeforeLeaving();
+    return;
+  }
+  if(campusFlowInitialised){
+    try{
+      if(currentPage==='home')renderDashboard();
+      else if(currentPage==='navigate')renderNavigation();
+      else if(currentPage==='commute')renderCommute();
+    }catch(error){console.error('CampusFlow visibility refresh failed:',error);}
+    syncForegroundRefresh();
   }
 });
-setInterval(()=>{if(currentPage==='home')renderDashboard();if(currentPage==='navigate'&&document.activeElement?.id!=='roomSelect')renderNavigation();},60000);
 
 // Expose read-only navigation helpers for diagnostics and testing.
 window.CampusFlowNavigation={inferRoomLocation,buildWalkingRoute,currentContext};

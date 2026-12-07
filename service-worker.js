@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'aiub-campusflow-pwa-';
-const CACHE_VERSION = 'v1.0.0';
+const CACHE_VERSION = 'v1.1.0';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const APP_SHELL = [
@@ -56,17 +56,16 @@ async function networkFirst(request, cacheKey = request) {
   }
 }
 
-async function staleWhileRevalidate(request) {
+async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);
-  const update = fetch(request).then(async response => {
-    if (response && (response.ok || response.type === 'opaque')) {
-      await cache.put(request, response.clone());
-    }
-    return response;
-  }).catch(() => null);
+  if (cached) return cached;
 
-  return cached || await update || Response.error();
+  const response = await fetch(request);
+  if (response && (response.ok || response.type === 'opaque')) {
+    await cache.put(request, response.clone());
+  }
+  return response;
 }
 
 self.addEventListener('fetch', event => {
@@ -86,7 +85,7 @@ self.addEventListener('fetch', event => {
     }
 
     if (/\.(?:js|css|png|webmanifest|svg|woff2?)$/i.test(url.pathname)) {
-      event.respondWith(staleWhileRevalidate(request));
+      event.respondWith(cacheFirst(request));
       return;
     }
     return;
@@ -94,6 +93,6 @@ self.addEventListener('fetch', event => {
 
   // Runtime cache the two public CDN libraries used by the existing app.
   if (url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'cdnjs.cloudflare.com') {
-    event.respondWith(staleWhileRevalidate(request));
+    event.respondWith(cacheFirst(request));
   }
 });
