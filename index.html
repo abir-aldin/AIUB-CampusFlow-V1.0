@@ -3,6 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+(function () {
+  try {
+    var preferenceKey = 'aiub-campusflow-theme-mode-v1';
+    var savedPreference = localStorage.getItem(preferenceKey);
+    var theme = savedPreference === 'light' || savedPreference === 'dark'
+      ? savedPreference
+      : null;
+
+    // Preserve an existing manually selected dark theme from older CampusFlow versions.
+    if (!theme) {
+      try {
+        var oldState = JSON.parse(localStorage.getItem('aiub-campusflow-v1') || 'null');
+        if (oldState && oldState.theme === 'dark') theme = 'dark';
+      } catch (_) {}
+    }
+
+    if (!theme) {
+      theme = window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark' : 'light';
+    }
+
+    document.documentElement.dataset.theme = theme;
+  } catch (_) {
+    // If browser storage is unavailable, fall back to the operating-system preference.
+    try {
+      document.documentElement.dataset.theme =
+        window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark' : 'light';
+    } catch (_) {
+      document.documentElement.dataset.theme = 'light';
+    }
+  }
+})();
+</script>
+
 <title>AIUB CampusFlow</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -15,82 +52,182 @@
   <div id="dashboard"></div>
 </section>
 <section id="plannerPage" class="cf-page hidden">
-<section class="card">
-<h2>1. Upload Offered Courses Excel / CSV</h2>
-<div id="drop" class="drop">
-<p><b>Drag & drop</b> your Excel file here</p>
-<p>or</p>
-<button id="browse" type="button">Choose Excel / CSV File</button>
-<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
-<div id="fname"></div><button id="demoLoad" type="button">Try sample course data</button><small class="hint">Sample data is fictional. Upload your official course offering for real results.</small>
-</div>
-</section>
-
-<section id="setup" class="card hidden">
-<h2>2. Scheduler Settings</h2>
-<div class="grid">
-<label>Minimum Count (X)
-<input id="minCount" type="number" min="0" value="1">
-<small>Eligible: Count ≥ X</small></label>
-<label>Maximum Count (Y)
-<input id="maxCount" type="number" min="0" value="30">
-<small>Eligible: Count ≤ Y</small></label>
-<label>Number of Schedules
-<input id="n" type="number" min="1" max="50" value="10"></label>
-<label>Section Preference
-<select id="pref">
-<option value="low">Prefer lower count</option>
-<option value="high">Prefer higher count</option>
-<option value="random">Varied combinations</option>
-</select></label>
-</div>
-
-<h3>Optimize your campus week</h3><div class="grid">
-<label>Ranking priority<select id="rankMode"><option value="gap">Minimum class gap (original)</option><option value="days">Minimum campus days</option><option value="balanced">Balanced: gap + commute</option></select></label>
-<label>Earliest preferred start<input id="earliest" type="time"></label>
-<label>Latest preferred finish<input id="latest" type="time"></label></div>
-<fieldset class="day-options"><legend>Preferred days (optional, soft preference)</legend><div id="preferredDays"></div></fieldset>
-<small class="hint">Time and day preferences affect ranking, not eligibility. Search is bounded; results are best among combinations explored.</small>
-<h2>3. Constant / Fixed Courses</h2>
-<div class="fixed-box">
-  <label class="toggle-row">
-    <input id="useFixed" type="checkbox">
-    <span>Use Constant Courses?</span>
-  </label>
-  <div id="fixedSettings" class="hidden">
-    <div class="grid fixed-count-grid">
-      <label>How many constant courses?
-        <input id="fixedCount" type="number" min="1" max="10" value="1">
-        <small>These course + section choices will stay locked.</small>
-      </label>
+  <div class="page-heading planner-heading">
+    <div>
+      <span class="eyebrow">SMART SCHEDULE BUILDER</span>
+      <h1>Build your routine</h1>
+      <p>Move through five simple steps to create your optimized weekly class schedule.</p>
     </div>
-    <div id="fixedRows" class="fixed-rows"></div>
-    <div id="fixedMessage" class="muted"></div>
+    <span class="planner-step-count" id="plannerStepCount">Step 1 of 5</span>
   </div>
-</div>
 
-<h2>4. Search & Select Courses</h2>
-<div class="search"><input id="search" placeholder="Search course code or course name"></div>
-<div class="actions">
-<button id="visible" type="button">Select visible</button>
-<button id="clear" type="button">Clear all</button>
-<span id="selected">0 courses selected</span>
-</div>
-<div id="courses" class="courses"></div>
-<button id="generate" class="primary" type="button">Create Schedule</button>
-</section>
+  <nav class="planner-stepper" aria-label="Planner progress">
+    <button class="planner-step active" type="button" data-planner-step="1" aria-current="step">
+      <span class="planner-step-number">01</span><span class="planner-step-label">Upload</span>
+    </button>
+    <span class="planner-step-line"></span>
+    <button class="planner-step" type="button" data-planner-step="2">
+      <span class="planner-step-number">02</span><span class="planner-step-label">Settings</span>
+    </button>
+    <span class="planner-step-line"></span>
+    <button class="planner-step" type="button" data-planner-step="3">
+      <span class="planner-step-number">03</span><span class="planner-step-label">Fixed</span>
+    </button>
+    <span class="planner-step-line"></span>
+    <button class="planner-step" type="button" data-planner-step="4">
+      <span class="planner-step-number">04</span><span class="planner-step-label">Courses</span>
+    </button>
+    <span class="planner-step-line"></span>
+    <button class="planner-step" type="button" data-planner-step="5">
+      <span class="planner-step-number">05</span><span class="planner-step-label">Results</span>
+    </button>
+  </nav>
 
-<section id="resultCard" class="card hidden">
-<h2>5. Generated Schedules</h2>
-<p id="info"></p>
-<button id="more" type="button">Create more</button>
-<div class="note">You select courses only. Sections are selected automatically. Only <b>Open</b> sections are countable. Schedules are ranked by your selected optimization preference.</div>
-<div id="results"></div>
-</section>
+  <section id="uploadStep" class="card planner-step-panel" data-step-panel="1">
+    <div class="planner-panel-heading">
+      <span class="planner-step-kicker">STEP 01</span>
+      <h2>Upload offered courses</h2>
+      <p>Start by uploading the official course offering Excel or CSV file.</p>
+    </div>
+    <div id="drop" class="drop">
+      <div class="upload-icon" aria-hidden="true">↑</div>
+      <p><b>Drag &amp; drop</b> your Excel file here</p>
+      <p class="upload-or">or</p>
+      <button id="browse" type="button" class="upload-button">Choose Excel / CSV File</button>
+      <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+      <div id="fname"></div>
+    </div>
+  </section>
+
+  <div id="setup" class="hidden">
+    <section id="settingsStep" class="card planner-step-panel hidden" data-step-panel="2">
+      <div class="planner-panel-heading">
+        <span class="planner-step-kicker">STEP 02</span>
+        <h2>Scheduler settings</h2>
+        <p>Set section eligibility and choose how your schedule should be optimized.</p>
+      </div>
+      <div class="planner-form-grid">
+        <label>Minimum Count (X)
+          <input id="minCount" type="number" min="0" value="1">
+          <small>Eligible: Count ≥ X</small>
+        </label>
+        <label>Maximum Count (Y)
+          <input id="maxCount" type="number" min="0" value="30">
+          <small>Eligible: Count ≤ Y</small>
+        </label>
+        <label>Number of Schedules
+          <input id="n" type="number" min="1" max="50" value="10">
+        </label>
+        <label>Section Preference
+          <select id="pref">
+            <option value="low">Prefer lower count</option>
+            <option value="high">Prefer higher count</option>
+            <option value="random">Varied combinations</option>
+          </select>
+        </label>
+      </div>
+
+      <details class="advanced-settings">
+        <summary><span><b>Advanced settings</b><small>Fine-tune ranking, preferred time and days</small></span><span class="advanced-chevron">⌄</span></summary>
+        <div class="advanced-settings-content">
+          <div class="planner-form-grid">
+            <label>Ranking priority
+              <select id="rankMode">
+                <option value="gap">Minimum class gap</option>
+                <option value="days">Minimum campus days</option>
+                <option value="balanced">Balanced: gap + commute</option>
+              </select>
+            </label>
+            <label>Earliest preferred start<input id="earliest" type="time"></label>
+            <label>Latest preferred finish<input id="latest" type="time"></label>
+          </div>
+          <fieldset class="day-options"><legend>Preferred days (optional, soft preference)</legend><div id="preferredDays"></div></fieldset>
+          <small class="hint">Time and day preferences affect ranking, not eligibility. Search is bounded; results are best among combinations explored.</small>
+        </div>
+      </details>
+      <div class="planner-step-actions">
+        <button type="button" class="secondary-step-btn" data-step-back="1">Back</button>
+        <button type="button" class="primary step-next-btn" data-step-next="3">Continue to fixed courses <span>→</span></button>
+      </div>
+    </section>
+
+    <section id="fixedStep" class="card planner-step-panel hidden" data-step-panel="3">
+      <div class="planner-panel-heading">
+        <span class="planner-step-kicker">STEP 03</span>
+        <h2>Constant / fixed courses</h2>
+        <p>Lock any course sections that must remain in every generated schedule.</p>
+      </div>
+      <div class="fixed-box">
+        <label class="toggle-row">
+          <input id="useFixed" type="checkbox">
+          <span>Use Constant Courses?</span>
+        </label>
+        <div id="fixedSettings" class="hidden">
+          <div class="grid fixed-count-grid">
+            <label>How many constant courses?
+              <input id="fixedCount" type="number" min="1" max="10" value="1">
+              <small>These course + section choices will stay locked.</small>
+            </label>
+          </div>
+          <div id="fixedRows" class="fixed-rows"></div>
+          <div id="fixedMessage" class="muted"></div>
+        </div>
+      </div>
+      <div class="planner-step-actions">
+        <button type="button" class="secondary-step-btn" data-step-back="2">Back</button>
+        <button type="button" class="primary step-next-btn" data-step-next="4">Continue to courses <span>→</span></button>
+      </div>
+    </section>
+
+    <section id="coursesStep" class="card planner-step-panel hidden" data-step-panel="4">
+      <div class="planner-panel-heading">
+        <span class="planner-step-kicker">STEP 04</span>
+        <h2>Search &amp; select courses</h2>
+        <p>Select the courses you want to include in your weekly routine.</p>
+      </div>
+      <div class="search"><input id="search" placeholder="Search course code or course name" aria-label="Search course code or course name"></div>
+      <div class="actions">
+        <button id="visible" type="button">Select visible</button>
+        <button id="clear" type="button">Clear all</button>
+        <span id="selected">0 courses selected</span>
+      </div>
+      <div id="courses" class="courses"></div>
+      <div class="planner-sticky-actions">
+        <button type="button" class="secondary-step-btn" data-step-back="3">Back</button>
+        <button id="generate" class="primary create-schedule-btn" type="button">✦ Create Schedule</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="resultCard" class="card hidden planner-step-panel" data-step-panel="5">
+    <div class="planner-panel-heading">
+      <span class="planner-step-kicker">STEP 05</span>
+      <h2>Generated schedules</h2>
+      <p>Review your schedule options, view the weekly timetable, or save a draft.</p>
+    </div>
+    <p id="info"></p>
+    <div class="results-toolbar">
+      <button id="backToCourses" type="button" class="secondary-step-btn">← Edit course selection</button>
+      <button id="more" type="button">Create more schedules</button>
+    </div>
+    <div class="note">You select courses only. Sections are selected automatically. Only <b>Open</b> sections are countable. Schedules are ranked by your selected optimization preference.</div>
+    <div id="results"></div>
+  </section>
 </section>
 <section id="routinePage" class="cf-page hidden"><div class="page-heading"><span class="eyebrow">REGISTRATION & ROUTINES</span><h1>My routines</h1><p>Keep draft schedules separate from your actual registered routine.</p></div><div id="savedList"></div><div id="editor" class="hidden card"></div><div id="activeRoutine"></div></section>
 <section id="navigatePage" class="cf-page hidden"><div class="page-heading"><span class="eyebrow">CAMPUS WAYFINDING</span><h1>Find your next room</h1><p>Building, floor and walking steps are inferred automatically from your previous and next class rooms.</p></div><div id="nextNavigation"></div><section class="card"><h2>Automatic room lookup</h2><p class="hint">Choose any room in your active final routine. Building and floor are detected from the room number; no manual directory setup is required.</p><label class="field">Find a room<select id="roomSelect"></select></label><div id="roomDetails"></div><p><a href="https://www.google.com/maps/search/?api=1&query=American+International+University+Bangladesh" target="_blank" rel="noopener noreferrer">Open AIUB in Google Maps ↗</a></p></section></section>
-<section id="commutePage" class="cf-page hidden"><div class="page-heading"><span class="eyebrow">TIME & COST</span><h1>Commute smarter</h1><p>Compare your weekly travel against your active routine or a saved draft.</p></div><section class="card"><div class="grid"><label>Round-trip travel (minutes)<input id="travelMinutes" type="number" min="0" max="1440" value="120"></label><label>Round-trip cost (BDT)<input id="travelCost" type="number" min="0" value="150"></label><label>Baseline campus days/week<input id="baselineDays" type="number" min="0" max="7" value="5"></label><label>Teaching weeks<input id="termWeeks" type="number" min="1" max="52" value="16"></label><label>Routine to compare<select id="commuteRoutine"></select></label></div><div id="commuteResults"></div><small class="hint">Estimates use your inputs, not live traffic or transport prices. A negative saving means extra travel.</small></section></section>
+<section id="commutePage" class="cf-page hidden">
+<div class="page-heading"><span class="eyebrow">LIVE ROUTE & DEPARTURE</span><h1>Smart commute</h1><p>Use your current location to compare available Google Routes and estimate when to leave for AIUB.</p></div>
+<section class="card live-commute-card">
+<div class="live-commute-top"><div><span class="eyebrow">DESTINATION</span><h2>AIUB Campus</h2><p class="hint">American International University-Bangladesh, Kuratoli, Dhaka</p></div><span class="live-route-badge">Manual refresh</span></div>
+<div class="live-commute-settings"><div class="live-setting"><span>Safety buffer</span><strong>10 minutes</strong></div><div class="live-setting"><span>Route selection</span><strong>Fastest available ETA</strong></div><div class="live-setting"><span>Traffic updates</span><strong>Only when you refresh</strong></div></div>
+<div class="live-commute-actions"><button id="detectCommute" class="primary" type="button">◎ Detect location & find best route</button><button id="refreshCommute" type="button" disabled>↻ Refresh route</button></div>
+<p id="commuteStatus" class="hint" role="status" aria-live="polite">Your location is only requested when you press the button. It is not saved in CampusFlow.</p>
+<div id="commuteLiveResult"></div>
+<div class="grid commute-routine-picker"><label>Routine for weekly estimate<select id="commuteRoutine"></select></label></div>
+<div id="commuteResults"></div>
+<p class="hint commute-disclaimer">Route modes are compared when Google Routes returns an available result. CampusFlow selects the shortest returned travel duration; this is not a claim that Google Maps itself recommends that mode. Public transport availability and two-wheeler coverage depend on Google data for the area.</p>
+</section></section>
 </main>
 <nav class="bottom-nav" aria-label="Main navigation"><button data-go="home" class="active"><span>⌂</span>Home</button><button data-go="planner"><span>▦</span>Planner</button><button data-go="routine"><span>✓</span>Routine</button><button data-go="navigate"><span>⌖</span>Navigate</button><button data-go="commute"><span>↔</span>Commute</button></nav><div id="toast" role="status" aria-live="polite"></div>
 
@@ -134,6 +271,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="app.js"></script>
+<script src="commute-config.js"></script>
 <script src="campusflow.js"></script>
+<script src="planner-ui.js"></script>
 </body>
 </html>

@@ -46,3 +46,12 @@ Use the README demonstration to repeat the checks on a normal browser with real 
 - Updated automated test command `node --test tests/navigation.test.cjs`: tests cover room parsing, Annex 9 lift exceptions, DS/DN-to-Building-D normalization, floor parsing, same/different building rules, missing origin and previous/current class origin selection.
 - `node --check app.js`, `node --check campusflow.js`: passed.
 - CSS parsed with tinycss2: passed.
+
+
+## Routine same-time section visibility regression checks
+- Generate a draft where one course has two or more eligible sections with identical day/time patterns.
+- Save the draft and open Routine → Weekly. Confirm every matching section appears with its section number, count, room, and faculty.
+- Open Edit & finalize. Confirm the same-time alternatives are listed before selecting the actually registered section.
+- Finalize one section. Confirm the active final routine and its Weekly view show only that registered section.
+- Reload the page and reopen the saved draft. Confirm its saved eligibility snapshot still shows the same alternatives without re-uploading the offering.
+- Confirm the Schedule Comparison panel is absent.

@@ -672,3 +672,472 @@ select:focus {
   .room-location-grid{grid-template-columns:1fr 1fr}
   .room-location-grid>div:last-child{grid-column:1/-1}
 }
+
+
+/* =========================================
+   PLANNER STEP-BY-STEP EXPERIENCE
+   UI layer only — scheduler logic unchanged
+========================================= */
+.planner-heading{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:18px;
+  margin:8px 0 22px;
+}
+.planner-heading h1{
+  margin:7px 0 8px;
+  font-size:clamp(28px,4vw,38px);
+  letter-spacing:-1.2px;
+}
+.planner-heading p{margin:0;color:var(--muted);line-height:1.55}
+.planner-step-count{
+  flex:none;
+  padding:9px 14px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--brand-soft);
+  color:var(--brand);
+  font-size:12px;
+  font-weight:850;
+}
+.planner-stepper{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:clamp(5px,1.2vw,16px);
+  padding:16px 18px;
+  margin:0 0 18px;
+  border:1px solid var(--line);
+  border-radius:18px;
+  background:var(--surface);
+  box-shadow:var(--shadow);
+  scroll-margin-top:18px;
+}
+.planner-step{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding:5px 3px;
+  background:transparent;
+  color:var(--muted);
+  border-radius:12px;
+  cursor:pointer;
+  transition:color .2s ease,background .2s ease;
+}
+.planner-step:hover:not(:disabled){background:var(--brand-soft);color:var(--brand);box-shadow:none;transform:none}
+.planner-step:disabled{opacity:.48;cursor:not-allowed;filter:none}
+.planner-step-number{
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  flex:none;
+  border:1px solid var(--line);
+  border-radius:50%;
+  background:var(--surface2);
+  color:var(--muted);
+  font-size:11px;
+  font-weight:900;
+  transition:all .2s ease;
+}
+.planner-step-label{font-size:12px;font-weight:800;white-space:nowrap}
+.planner-step.active{color:var(--brand)}
+.planner-step.active .planner-step-number{
+  background:var(--brand);
+  border-color:var(--brand);
+  color:#fff;
+  box-shadow:0 0 0 5px var(--brand-soft);
+}
+.planner-step.completed{color:var(--accent)}
+.planner-step.completed .planner-step-number{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:#fff;
+}
+.planner-step-line{
+  height:2px;
+  min-width:8px;
+  flex:1;
+  background:var(--line);
+  border-radius:2px;
+}
+#setup:not(.hidden){display:contents}
+.planner-step-panel{
+  scroll-margin-top:18px;
+  animation:planner-panel-in .24s ease both;
+}
+.planner-panel-heading{margin-bottom:22px}
+.planner-step-kicker{
+  display:inline-block;
+  margin-bottom:8px;
+  color:var(--brand);
+  font-size:10px;
+  font-weight:900;
+  letter-spacing:1.6px;
+}
+.planner-panel-heading h2{
+  margin:0 0 7px;
+  color:var(--ink);
+  font-size:clamp(21px,3vw,27px);
+  letter-spacing:-.6px;
+}
+.planner-panel-heading p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.planner-form-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+}
+.planner-form-grid>label{
+  display:block;
+  min-width:0;
+  color:var(--ink);
+  font-size:13px;
+  font-weight:800;
+}
+.planner-form-grid input,
+.planner-form-grid select{
+  display:block;
+  width:100%;
+  min-height:44px;
+  margin-top:8px;
+  padding:11px 12px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--surface);
+  color:var(--ink);
+  font:inherit;
+}
+.planner-form-grid small{display:block;margin-top:5px;color:var(--muted);font-size:11px;font-weight:500}
+.advanced-settings{
+  margin-top:22px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--surface2);
+  overflow:hidden;
+}
+.advanced-settings summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:15px 17px;
+  cursor:pointer;
+  list-style:none;
+  color:var(--ink);
+}
+.advanced-settings summary::-webkit-details-marker{display:none}
+.advanced-settings summary span:first-child{display:grid;gap:4px}
+.advanced-settings summary b{font-size:13px}
+.advanced-settings summary small{color:var(--muted);font-size:11px;font-weight:500}
+.advanced-chevron{font-size:22px;color:var(--brand);transition:transform .2s ease}
+.advanced-settings[open] .advanced-chevron{transform:rotate(180deg)}
+.advanced-settings-content{padding:0 17px 17px}
+.advanced-settings-content .planner-form-grid{padding-top:4px}
+.advanced-settings .day-options{margin:18px 0 10px}
+.upload-icon{
+  display:grid;
+  place-items:center;
+  width:48px;
+  height:48px;
+  margin:0 auto 12px;
+  border-radius:15px;
+  background:var(--brand-soft);
+  color:var(--brand);
+  font-size:27px;
+  font-weight:800;
+}
+#uploadStep .drop{
+  padding:34px 20px;
+  border-color:color-mix(in srgb,var(--brand) 32%,var(--line));
+  background:var(--surface2);
+}
+#uploadStep .drop p{margin:7px 0;color:var(--ink)}
+#uploadStep .upload-or{color:var(--muted)!important;font-size:12px}
+#uploadStep .upload-button{
+  padding:12px 19px;
+  background:var(--brand);
+  color:#fff;
+}
+#uploadStep #demoLoad{margin-top:14px;background:transparent;color:var(--brand);font-size:12px}
+#uploadStep .hint{display:block;margin-top:13px;color:var(--muted)}
+.planner-step-actions,.results-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:24px;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+}
+.secondary-step-btn{
+  padding:11px 15px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--surface2);
+  color:var(--ink);
+  font-weight:800;
+}
+.step-next-btn{margin:0;padding:12px 17px}
+.step-next-btn span{margin-left:8px}
+#coursesStep .search{margin:0 0 14px}
+#coursesStep .search input{
+  min-height:48px;
+  border-radius:12px;
+  border-color:var(--line);
+  background:var(--surface2);
+  color:var(--ink);
+}
+#coursesStep .courses{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  max-height:min(52vh,520px);
+  padding:2px 2px 8px;
+}
+#coursesStep .course{
+  min-width:0;
+  border-color:var(--line);
+  background:var(--surface2);
+  border-radius:12px;
+}
+#coursesStep .course:has(input:checked){
+  border-color:var(--brand);
+  background:var(--brand-soft);
+}
+.planner-sticky-actions{
+  position:sticky;
+  z-index:20;
+  bottom:calc(82px + env(safe-area-inset-bottom));
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:18px -8px -8px;
+  padding:13px;
+  border:1px solid var(--line);
+  border-radius:15px;
+  background:color-mix(in srgb,var(--surface) 94%,transparent);
+  box-shadow:0 -8px 28px #10264a14,0 8px 24px #10264a0a;
+  backdrop-filter:blur(14px);
+}
+.planner-sticky-actions .secondary-step-btn{flex:none}
+.create-schedule-btn{
+  flex:1;
+  min-height:48px;
+  margin:0;
+  font-size:14px;
+  letter-spacing:.1px;
+}
+#resultCard #info{
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--surface2);
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.5;
+}
+#resultCard .results-toolbar{margin:8px 0 14px;padding-top:0;border:0}
+#resultCard .note{background:var(--brand-soft);color:var(--brand)}
+@keyframes planner-panel-in{
+  from{opacity:0;transform:translateY(7px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(max-width:700px){
+  .planner-heading{align-items:flex-start;flex-direction:column;gap:10px}
+  .planner-stepper{
+    gap:4px;
+    padding:12px 9px;
+    overflow-x:auto;
+    scrollbar-width:thin;
+  }
+  .planner-step{flex-direction:column;gap:5px;flex:1;padding:4px 2px}
+  .planner-step-number{width:31px;height:31px}
+  .planner-step-label{font-size:10px}
+  .planner-step-line{min-width:4px;flex:0 0 10px}
+  .planner-form-grid{grid-template-columns:1fr}
+  #coursesStep .courses{grid-template-columns:1fr;max-height:52vh}
+  .planner-sticky-actions{bottom:calc(78px + env(safe-area-inset-bottom));padding:9px}
+  .planner-sticky-actions .secondary-step-btn{padding:10px 12px}
+  .create-schedule-btn{font-size:13px}
+  .planner-step-actions{align-items:stretch}
+  .planner-step-actions>*{flex:1}
+  .results-toolbar{align-items:stretch;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+  .planner-step-panel{animation:none}
+  .planner-step-number,.advanced-chevron{transition:none}
+}
+
+
+/* ==========================================================
+   DASHBOARD V2 — countdown, current-class progress, departure
+   Original weekly timetable presentation is intentionally kept.
+========================================================== */
+.dashboard-timing-card{border-top:3px solid var(--accent)}
+.dashboard-overview-card{border-top:3px solid var(--brand)}
+.dashboard-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.dashboard-card-heading h2{margin:4px 0 0}
+.dashboard-live-indicator{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:10px;font-weight:850;letter-spacing:.08em}
+.dashboard-live-indicator i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 15%,transparent)}
+.dashboard-departure{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin:15px 0 18px;padding:17px;border:1px solid var(--line);border-radius:17px;background:linear-gradient(125deg,var(--brand-soft),var(--surface) 80%)}
+.departure-status{font-size:13px;font-weight:850;color:var(--brand)}
+.departure-value{font-size:clamp(32px,7vw,46px);line-height:1;letter-spacing:-1.8px;color:var(--ink);font-weight:900;font-variant-numeric:tabular-nums}
+.departure-meta{font-size:12px;color:var(--muted)}
+.dashboard-current-class,.dashboard-next-class{padding:14px 0;border-top:1px solid var(--line)}
+.dashboard-current-class .class-line,.dashboard-next-class .class-line{padding:7px 0 12px}
+.class-progress-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0 7px;font-size:11px;color:var(--muted)}
+.class-progress-meta strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.class-progress-track{height:9px;border-radius:999px;background:var(--surface2);overflow:hidden;border:1px solid var(--line)}
+.class-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--brand),var(--accent));transition:width .35s ease}
+.next-countdown{font-size:14px;font-weight:850;color:var(--brand);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dashboard-next-wrap{margin-bottom:6px}
+.dashboard-timing-card>h3{margin-top:17px}
+@media(max-width:600px){
+  .dashboard-departure{padding:15px;border-radius:14px}
+  .departure-value{font-size:38px}
+  .class-progress-meta{font-size:10px}
+  .next-countdown{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.class-progress-track span{transition:none}}
+
+
+/* ==========================================================
+   CUSTOM DIALOGS + ACTION TOASTS
+   ========================================================== */
+#toast.show{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+.cf-toast-message{min-width:0;overflow-wrap:anywhere;}
+.cf-toast-action{flex:0 0 auto;min-height:34px;padding:7px 13px;border-radius:9px;background:#fff;color:#1b3762;border:0;font-weight:850;}
+.cf-toast-action:hover{background:#eaf0ff;border-color:transparent;}
+.cf-dialog-root{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;padding:18px;}
+.cf-dialog-root.hidden{display:none;}
+.cf-dialog-backdrop{position:absolute;inset:0;background:rgba(8,17,34,.58);backdrop-filter:blur(5px);animation:cf-dialog-fade .18s ease both;}
+.cf-dialog{position:relative;width:min(100%,430px);padding:25px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:0 24px 80px #0004;animation:cf-dialog-pop .22s cubic-bezier(.2,.8,.2,1) both;}
+.cf-dialog-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:var(--brand-soft);color:var(--brand);font-size:20px;font-weight:900;margin-bottom:15px;}
+.cf-dialog-icon[data-tone="danger"]{background:#fff0f0;color:#c13e49;}
+.cf-dialog-icon[data-tone="success"]{background:var(--accent-soft);color:var(--accent);}
+.cf-dialog h2{font-size:20px;margin:0 0 9px;letter-spacing:-.4px;}
+.cf-dialog p{margin:0;color:var(--muted);font-size:14px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere;}
+.cf-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px;}
+.cf-dialog-actions button{min-width:95px;padding:10px 15px;border-radius:11px;}
+.cf-dialog-cancel{background:var(--surface2);border:1px solid var(--line);color:var(--ink);}
+.cf-dialog-ok{background:var(--brand);color:#fff;border-color:var(--brand);}
+body.cf-dialog-open{overflow:hidden;}
+@keyframes cf-dialog-fade{from{opacity:0}to{opacity:1}}
+@keyframes cf-dialog-pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:480px){
+  .cf-dialog{padding:21px;border-radius:19px;}
+  .cf-dialog-actions{display:grid;grid-template-columns:1fr 1fr;}
+  .cf-dialog-actions button{width:100%;}
+  #toast.show{align-items:flex-start;gap:10px;}
+  .cf-toast-action{min-height:32px;padding:6px 10px;}
+}
+@media(prefers-reduced-motion:reduce){.cf-dialog-backdrop,.cf-dialog{animation:none!important;}}
+
+
+/* Automatic system theme + accessible manual theme toggle */
+#themeToggle{
+  margin-left:auto;
+  border:1px solid var(--line);
+  background:var(--surface2);
+  color:var(--ink);
+  border-radius:999px;
+  padding:9px 14px;
+  font-weight:750;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+#themeToggle:hover{
+  background:var(--brand-soft);
+  border-color:var(--brand);
+  transform:translateY(-1px);
+}
+#themeToggle:focus-visible{
+  outline:3px solid var(--ring);
+  outline-offset:3px;
+}
+:root[data-theme=dark] input,
+:root[data-theme=dark] select,
+:root[data-theme=dark] textarea{
+  color-scheme:dark;
+}
+:root[data-theme=light] input,
+:root[data-theme=light] select,
+:root[data-theme=light] textarea{
+  color-scheme:light;
+}
+@media(prefers-reduced-motion:reduce){
+  #themeToggle{transition:none}
+}
+
+
+/* Same-time eligible section details in draft weekly view and finalization editor */
+.weekly-entry-alternatives,
+.same-time-alternatives{
+  margin-top:9px;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--surface2);
+  color:var(--ink);
+  font-size:11px;
+  line-height:1.55;
+}
+.weekly-entry-alternatives>strong,
+.same-time-alternatives>strong{
+  display:block;
+  margin-bottom:5px;
+  color:var(--brand);
+}
+.weekly-entry-alternatives ul,
+.same-time-alternatives ul{
+  margin:4px 0 0;
+  padding-left:18px;
+}
+.weekly-entry-alternatives li,
+.same-time-alternatives li{
+  margin:3px 0;
+}
+
+
+/* Commute single-trip explanation */
+.commute-breakdown{
+  margin-top:14px;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--surface2);
+}
+.commute-breakdown p{
+  margin:5px 0;
+  color:var(--muted);
+  font-size:12px;
+}
+.commute-breakdown strong{color:var(--ink)}
+
+/* Live Smart Commute */
+.live-commute-card{overflow:hidden}
+.live-commute-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.live-commute-top h2{margin:5px 0}
+.live-route-badge,.live-route-mode{display:inline-flex;align-items:center;border-radius:999px;padding:7px 11px;background:var(--brand-soft);color:var(--brand);font-size:11px;font-weight:800;white-space:nowrap}
+.live-commute-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.live-setting{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.live-setting span{font-size:11px;color:var(--muted)}
+.live-setting strong{font-size:12px;color:var(--ink)}
+.live-commute-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.live-commute-actions button{margin:0}
+.live-commute-actions button:disabled{opacity:.5;cursor:not-allowed}
+#commuteStatus{padding:10px 12px;border-radius:10px;background:var(--surface2)}
+#commuteStatus.commute-error{color:#b42318;background:#fff0ee}
+.live-route-empty{display:flex;flex-direction:column;gap:7px;margin:15px 0;padding:17px;border:1px dashed var(--line);border-radius:14px}
+.live-route-empty span{font-size:12px;color:var(--muted)}
+.live-route-result{margin:16px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,var(--brand-soft),var(--surface) 78%)}
+.live-route-result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.live-route-time{font-size:clamp(36px,8vw,52px);font-weight:900;letter-spacing:-2px;color:var(--ink);margin:9px 0 2px;font-variant-numeric:tabular-nums}
+.live-route-meta{font-size:12px;color:var(--muted)}
+.live-route-actions{margin-top:12px;font-size:13px;font-weight:800}
+.route-options{margin-top:13px;border-top:1px solid var(--line);padding-top:10px}
+.route-options summary{cursor:pointer;font-size:12px;font-weight:800}
+.route-options ul{list-style:none;padding:0;margin:8px 0 0}
+.route-options li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.commute-routine-picker{margin-top:20px}
+.commute-disclaimer{font-size:11px;line-height:1.5;margin-top:15px}
+@media(max-width:640px){.live-commute-settings{grid-template-columns:1fr}.live-commute-top{flex-direction:column}.live-route-result-head{align-items:flex-start}}

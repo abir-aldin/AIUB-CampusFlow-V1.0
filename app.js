@@ -1,5 +1,6 @@
 let rows=[],groups={},selected=new Set(),generated=[],fixedSelections=[],lastGenerationKey='';
 const $=id=>document.getElementById(id);
+function appAlert(message){if(typeof window.cfAlert==='function')window.cfAlert(message);else window.alert(message);}
 
 function norm(v){return String(v??'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'')}
 function findKey(obj,names){
@@ -125,7 +126,7 @@ async function loadFile(file){
   try{
     if(!file)return;
     if(!/\.(xlsx|xls|csv)$/i.test(file.name)){
-      alert('Please select an .xlsx, .xls, or .csv file.');
+      appAlert('Please select an .xlsx, .xls, or .csv file.');
       return;
     }
     let data;
@@ -139,7 +140,7 @@ async function loadFile(file){
     installCourseData(data,file.name);
   }catch(err){
     console.error(err);
-    alert('Could not read course offering: '+(err.message||err));
+    appAlert('Could not read course offering: '+(err.message||err));
   }
 }
 function parseCSV(text){
@@ -330,8 +331,48 @@ function displayScheduleMeetings(r){
 }
 
 
-// Build weekly table for a generated schedule
-function buildWeeklyTable(schedule, exact=false){
+// Return all eligible sections that share the exact same weekly day/time pattern.
+// A saved draft passes its own eligible catalog so this still works after page reload.
+function weeklyAlternativeSections(course, sectionCatalog=null){
+  const slot=sectionSlot(course);
+  if(!slot)return [course];
+
+  const key=courseGroupKey(course);
+  let candidates=null;
+
+  if(sectionCatalog && Array.isArray(sectionCatalog[key])){
+    candidates=sectionCatalog[key];
+  }else{
+    candidates=matchingSections(course);
+  }
+
+  const seen=new Set();
+  const matches=[];
+
+  for(const option of candidates){
+    if(!option || sectionSlot(option)!==slot)continue;
+    if(!isOpen(option) || !validSection(option))continue;
+
+    const identity=String(option.classId||'')+'|'+String(option.section||'');
+    if(seen.has(identity))continue;
+    seen.add(identity);
+    matches.push(option);
+  }
+
+  if(!matches.some(option=>
+    String(option.classId||'')===String(course.classId||'') &&
+    String(option.section||'')===String(course.section||'')
+  )){
+    matches.unshift(course);
+  }
+
+  return matches;
+}
+
+
+// Build weekly table for a generated schedule or a saved draft.
+// exact=true is reserved for the actual registered/final routine.
+function buildWeeklyTable(schedule, exact=false, sectionCatalog=null){
 
   const weekDays=[
     {key:'SU',label:'Sunday'},
@@ -348,64 +389,85 @@ function buildWeeklyTable(schedule, exact=false){
   );
 
   schedule.forEach(course=>{
+    const entries=Array.isArray(course.meetings) && course.meetings.length
+      ? course.meetings
+      : [course];
 
-  const entries=Array.isArray(course.meetings) && course.meetings.length
-    ? course.meetings
-    : [course];
-
-  entries.forEach(meeting=>{
-
-    normalizeDayTokens(meeting.days).forEach(day=>{
-
-      if(byDay[day]){
-
-        byDay[day].push({
-          ...course,
-          ...meeting
-        });
-
-      }
-
+    entries.forEach(meeting=>{
+      normalizeDayTokens(meeting.days).forEach(day=>{
+        if(byDay[day]){
+          byDay[day].push({
+            ...course,
+            ...meeting
+          });
+        }
+      });
     });
-
   });
 
-});
-
   const body=weekDays.map(day=>{
-
     const classes=[...byDay[day.key]].sort((a,b)=>{
       const timeA=timeRange(a.time);
       const timeB=timeRange(b.time);
-
       return (timeA?timeA[0]:Infinity)-
              (timeB?timeB[0]:Infinity);
     });
 
     const scheduleHtml=classes.length
       ? `<div class="weekly-entries">
-          ${classes.map(course=>`
-            <div class="weekly-entry">
+          ${classes.map(course=>{
+            const alternatives=exact
+              ? [course]
+              : weeklyAlternativeSections(course,sectionCatalog);
 
-              <div class="weekly-entry-time">
-                ${esc(displayTime(course.time))}
+            const sectionText=exact
+              ? (course.section||'-')
+              : alternatives.map(section=>section.section||'-').join(', ');
+
+            const countText=exact
+              ? String(course.count??'-')
+              : alternatives.map(section=>`${section.section||'-'} (${section.count??'-'})`).join(', ');
+
+            const alternativeDetails=!exact && alternatives.length>1
+              ? `<div class="weekly-entry-alternatives">
+                   <strong>Same-time sections available:</strong>
+                   <ul>
+                     ${alternatives.map(section=>{
+                       const firstMeeting=section.meetings?.[0]||section;
+                       return `<li>
+                         <strong>${esc(section.section||'-')}</strong>
+                         · Count ${esc(section.count??'-')}
+                         · Room ${esc(firstMeeting.room||section.room||'Not listed')}
+                         · ${esc(firstMeeting.faculty||section.faculty||'Faculty not listed')}
+                       </li>`;
+                     }).join('')}
+                   </ul>
+                 </div>`
+              : '';
+
+            return `
+              <div class="weekly-entry">
+                <div class="weekly-entry-time">
+                  ${esc(displayTime(course.time))}
+                </div>
+                <div class="weekly-entry-course">
+                  <strong>${esc(course.code||course.course||'Course')}</strong>
+                  ${course.course&&course.course!==course.code
+                    ? `<span>${esc(course.course)}</span>`
+                    : ''}
+                </div>
+                <div class="weekly-entry-details">
+                  Section: <strong>${esc(sectionText)}</strong>
+                  <span>•</span>
+                  Section Counts: <strong>${esc(countText)}</strong><br>
+                  ${exact?'Registered room':'Displayed draft room'}:
+                  <strong>${esc(course.room||'Not listed')}</strong>
+                  · Faculty: ${esc(course.faculty||'-')}
+                </div>
+                ${alternativeDetails}
               </div>
-
-              <div class="weekly-entry-course">
-                <strong>${esc(course.code||course.course||'Course')}</strong>
-                ${course.course&&course.course!==course.code
-                  ? `<span>${esc(course.course)}</span>`
-                  : ''}
-              </div>
-
-              <div class="weekly-entry-details">
-                Section: <strong>${esc(exact ? course.section || '-' : sectionLabels(course))}</strong>
-                <span>•</span>
-                Section Counts: <strong>${esc(exact ? course.count : sectionCounts(course))}</strong><br>Room: <strong>${esc(course.room||'Not listed')}</strong> · Faculty: ${esc(course.faculty||'-')}
-              </div>
-
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>`
       : '<span class="weekly-no-class">No classes</span>';
 
@@ -415,36 +477,30 @@ function buildWeeklyTable(schedule, exact=false){
         <td>${scheduleHtml}</td>
       </tr>
     `;
-
   }).join('');
 
   return `
     <table class="weekly-table">
-
       <thead>
         <tr>
           <th>Day</th>
           <th>All Time Schedule</th>
         </tr>
       </thead>
-
-      <tbody>
-        ${body}
-      </tbody>
-
+      <tbody>${body}</tbody>
     </table>
   `;
 }
 
 
 // Open weekly schedule popup
-function openWeeklyModal(schedule,scheduleNumber,exact=false){
+function openWeeklyModal(schedule,scheduleNumber,exact=false,sectionCatalog=null){
 
   $('weeklyModalTitle').textContent =
     `${exact ? scheduleNumber : `Schedule ${scheduleNumber}`} — Weekly Table`;
 
   $('weeklyTableContainer').innerHTML =
-    buildWeeklyTable(schedule,exact);
+    buildWeeklyTable(schedule,exact,sectionCatalog);
 
   $('weeklyModal').classList.remove('hidden');
 
@@ -466,7 +522,7 @@ async function downloadWeeklyPNG(){
   const panel=$('weeklyModal').querySelector('.weekly-modal-panel');
 
   if(typeof html2canvas==='undefined'){
-    alert('PNG export library could not load. Please check your internet connection.');
+    appAlert('PNG export library could not load. Please check your internet connection.');
     return;
   }
 
@@ -515,7 +571,7 @@ async function downloadWeeklyPNG(){
     canvas.toBlob(blob=>{
 
       if(!blob){
-        alert('Could not generate PNG image.');
+        appAlert('Could not generate PNG image.');
         return;
       }
 
@@ -543,7 +599,7 @@ async function downloadWeeklyPNG(){
 
     console.error('PNG Export Error:',error);
 
-    alert('Unable to download PNG. Please try again.');
+    appAlert('Unable to download PNG. Please try again.');
 
   }
   finally{
@@ -699,7 +755,7 @@ function sortSchedulesByGap(list){
   const mode=$('rankMode')?.value||'gap';
   const early=timeValue($('earliest')?.value),late=timeValue($('latest')?.value);
   const preferred=[...document.querySelectorAll('#preferredDays input:checked')].map(x=>x.value);
-  const trip=Math.max(0,Number($('travelMinutes')?.value||120));
+  const trip=2*Math.max(0,Number($('travelMinutes')?.value||60));
   const scores=new Map(list.map(s=>[s,{...scheduleGap(s),days:campusDays(s),penalty:preferencePenalty(s,early,late,preferred),sig:signature(s)}]));
   list.sort((a,b)=>{
     const ga=scores.get(a),gb=scores.get(b);
@@ -920,16 +976,16 @@ function generate(more=false){
   const max=Number($('maxCount').value||Infinity);
   const target=Math.max(1,Math.min(50,Math.floor(Number($('n').value||10))));
 
-  if(min>max){alert('Minimum Count cannot be greater than Maximum Count.');return;}
+  if(min>max){appAlert('Minimum Count cannot be greater than Maximum Count.');return;}
 
   const fixedCheck=validateFixedSelections();
-  if(!fixedCheck.ok){alert(fixedCheck.message);return;}
+  if(!fixedCheck.ok){appAlert(fixedCheck.message);return;}
 
   const fixedSections=fixedCheck.fixed;
   const fixedGroups=new Set(fixedSelections.map(x=>x.groupKey));
   const codes=[...selected];
 
-  if(!codes.length&&!fixedSections.length){alert('Select at least one course.');return;}
+  if(!codes.length&&!fixedSections.length){appAlert('Select at least one course.');return;}
 
   const autoCodes=codes.filter(c=>!fixedGroups.has(c));
   const options=autoCodes.map(c=>
@@ -942,7 +998,7 @@ function generate(more=false){
   const missing=options.map((arr,i)=>arr.length?null:autoCodes[i]).filter(Boolean);
   if(missing.length){
     const labels=missing.map(k=>groups[k]?.[0]?.code||groups[k]?.[0]?.course||k);
-    alert(`No eligible non-clashing section is available for: ${labels.join(', ')}.\nA constant course/section may be blocking it.`);
+    appAlert(`No eligible non-clashing section is available for: ${labels.join(', ')}.\nA constant course/section may be blocking it.`);
     return;
   }
 
