@@ -1,19 +1,27 @@
-# Commute Settings Update
+# Commute Settings — Single-Trip Update
 
-## Changes
-- Replaced Round-trip travel (minutes) with Single-trip travel (minutes).
-- Replaced Round-trip cost (BDT) with Single-trip cost (BDT).
-- Removed Weekly time saved, Weekly cost saved, Term time saved, and Term cost saved.
-- Removed Baseline campus days/week and Teaching weeks.
-- Commute summary now shows routine campus days, weekly total travel time, and weekly total travel cost.
-- Weekly totals account for two one-way journeys per campus day (to campus and back home).
+## Current Commute page
+- Users enter **Single-trip travel (minutes)**.
+- Users enter **Single-trip cost (BDT)**.
+- Users choose the active routine or a saved draft to calculate campus days, weekly travel time, and weekly travel cost.
+- Weekly totals use two one-way journeys per campus day (to campus and back home).
+- The Home dashboard uses the one-way travel time plus a fixed 10-minute safety buffer to estimate when to leave.
 
-## Existing saved data
-- Existing saved round-trip time and cost values are divided by two once during migration, preserving the same estimated return-journey total.
-- The migration is marked in saved commute settings to avoid dividing values again on future page loads.
+## Removed from the current UI
+- Weekly time saved.
+- Weekly cost saved.
+- Term time saved.
+- Term cost saved.
+- Baseline campus days/week.
+- Teaching weeks.
+- Google Routes, GPS detection, and live traffic refresh.
+
+## Existing saved data migration
+- Legacy round-trip values are divided by two once when migrating to the single-trip format.
+- The current commute state stores `singleTrip: true` and `manualEntryVersion: 1` to avoid repeating the migration.
 
 ## Preserved
-- Planner and scheduler behavior apart from using the full return-journey time in the existing balanced-commute ranking weight.
-- Original Weekly Table and Routine section visibility fix.
+- Planner and schedule generation, including balanced ranking based on a two-way commute estimate derived from the single-trip time.
+- Original weekly table and same-time section visibility behavior.
 - Dashboard, navigation, dark mode, and modal/toast/undo features.
 - Schedule Comparison remains excluded.

@@ -1,73 +1,128 @@
-# AIUB CampusFlow V1.0
+# AIUB CampusFlow
 
 **Plan smart. Move smart.**
 
-A mobile-first, browser-based campus companion built on the original AIUB Course Scheduler by **Abir Aldin**, CSE student at American International University-Bangladesh. Designed for the JARVIS 5.0 Campus Flow & Commute track. Track acceptance is subject to organizer approval.
+AIUB CampusFlow is a mobile-first campus planning website and installable Progressive Web App (PWA). It combines course schedule generation, routine management, campus room guidance, and a manual commute calculator.
+
+> **Current release:** PWA + Maximum Battery & Performance update (`service-worker.js` cache version `v1.1.0`). This README describes the files in this ZIP, not older versions of the project.
 
 ## Run the project
 
-1. Extract this ZIP and open the `AIUB-CampusFlow-V1.0` folder.
-2. Recommended: serve the folder locally using VS Code Live Server, or run `python -m http.server 8000` and open `http://localhost:8000` in a browser.
-3. Click **Planner → Try sample course data** to test without an official Excel file. You can also import `demo-data.csv`.
-4. For real schedules, upload your semester's official course offering `.xlsx`, `.xls` or `.csv`.
-5. No account, installation, build step, API key or backend is required. Commute time and cost are entered manually by each user and saved in that browser. Internet is required to load SheetJS for Excel and html2canvas for PNG export; CSV and built-in demo data work without those libraries.
+1. Extract the ZIP.
+2. Open the project folder in VS Code.
+3. Run it using VS Code Live Server, or run `python -m http.server 8000` from this folder and open `http://localhost:8000`.
+4. For real schedules, upload the semester's official course-offering `.xlsx`, `.xls`, or `.csv` file in Planner.
+5. A fictional `demo-data.csv` is included for testing. Upload it with the normal file picker; the old **Try sample course data** button is not part of the current Planner.
+6. No account, API key, Google Maps connection, or backend server is required. The app uses browser LocalStorage for this-device data. Internet is needed the first time to load the SheetJS and html2canvas CDN libraries; those libraries can be cached by the service worker after they have loaded successfully.
 
-GitHub Pages: put these files in the root of a repository, choose Settings → Pages → Deploy from a branch → main / root. Open the deployed URL after GitHub completes the deployment. No deployment was performed as part of this ZIP.
+### Publish with GitHub Pages
+
+1. Copy the contents of this project folder into the root of your cloned repository. Keep the repository's `.git` and GitHub configuration files.
+2. Commit and push the files to the branch used by GitHub Pages.
+3. In GitHub, open **Settings → Pages** and select the correct branch and root folder if Pages is not already configured.
+4. Open the published **HTTPS** URL. Service workers and PWA installation require HTTPS (or localhost during development).
+5. Visit once while online so the service worker can install and cache the app shell.
+
+No deployment is performed by this ZIP itself.
 
 ## Features
 
-### Preserved original scheduler
-- Excel/CSV import, drag and drop, course search/selection, open-section and student-count filtering.
-- Automatic section selection, fixed courses/sections, bounded backtracking, conflict detection, gap ranking, create more schedules, weekly table and PNG export.
-- Original lower/higher count ordering and varied combinations preferences.
+### Planner and schedule generation
 
-### New CampusFlow features
-- Mobile layout with Home, Planner, Routine, Navigate and Commute tabs; light/dark theme.
-- Ranking modes: original minimum gap, minimum campus days, balanced gap + round-trip commute time; optional preferred days/start/end. These are soft ranking preferences rather than hard constraints. Search limits remain, so global optimality is not guaranteed.
-- Save multiple generated drafts with snapshots of their available section alternatives. Draft weekly views and the pre-finalization editor show all eligible sections that share the same class days and times, including each section's count, room and faculty. The course offering need not be re-uploaded to edit a saved draft.
-- Edit registered sections before activation or afterwards. The complete chosen section's meeting records replace the previous selection: days, time, faculty, room and separate lab locations. Closed sections are selectable in the registration editor (not in the generator).
-- Conflict checks prevent finalization when sections overlap or meeting information is invalid. Manual room overrides remain possible, including individual lab meetings.
-- Activate one final routine independently of saved drafts. All dashboard and navigation destinations follow that routine. Draft weekly views show same-time alternatives; the active final routine shows only the exact registered section.
-- Dhaka-time dashboard shows today’s classes, next/current class, campus days, gaps, commute and an estimated departure time. Smart Gap Assistant suggests time-appropriate activities without claiming live occupancy.
-- Automatic room-location detection from the room code: a leading digit maps to a numbered Annex (e.g. `3201` → Annex 3); Annex 9 is the only Annex with a lift, while all other numbered Annexes are stairs-only. `DS` and `DN` prefixes both map to Building D (e.g. `DS3201` / `DN4102`); other leading words map to their named building. The first digit of the final three digits maps to the floor (e.g. `3201` → Floor 2). No student-side building/floor setup is required.
-- Previous-class-based walking directory: the current class is used as the starting point when a class is in progress; otherwise the most recent previous class in the weekly routine is used, including the previous teaching day/week. The next scheduled class is the destination. Same-building routes use lifts in named buildings and Annex 9, and stairs in other Annexes. Inter-building routes use the available lift/stairs to reach ground level at the origin, walk to the destination building, then use the destination building's lift or stairs according to the same rule.
-- Room lookup automatically displays inferred building/floor for rooms in the active routine. Legacy manually saved room notes remain as a fallback only when the room code cannot be parsed.
-- Commute calculator compares selected routine campus days to a baseline; round-trip time and BDT cost are user inputs. Weekly and term savings can be negative if a routine requires more campus trips.
-- Routine drafts, active final routine, theme, directory entries and commute inputs persist using browser localStorage on the same origin/device. There is no cloud sync. Clearing browser data removes saved information. A storage failure displays a warning.
+- Import course offerings from Excel (`.xlsx`, `.xls`) or CSV, with drag-and-drop support.
+- Search and select courses; filter eligible sections by minimum and maximum student count and open status.
+- Choose lower-count, higher-count, or varied section combinations.
+- Lock fixed courses and sections before generation.
+- Generate multiple schedules with section selection, class-conflict checks, bounded search/backtracking, and a **Create more** action.
+- Rank schedules by minimum class gap, minimum campus days, or balanced gap + commute. Optional preferred days and start/finish times influence ranking as soft preferences, not hard constraints. The search is bounded, so the result is not guaranteed to be the global optimum.
+- The balanced ranking uses the user's manually entered single-trip commute time as a return-journey estimate (two one-way trips per campus day).
+- View the original weekly timetable and export it as PNG when html2canvas is available.
 
-## Demonstration flow
+### Routine management
 
-1. Open Planner and load fictional sample data. Select all four demo courses and set ranking to Minimum campus days.
-2. Generate schedules and save one as a draft.
-3. In the editor, choose Programming section A then B: room changes from 3201 to 4102, and the time/day/faculty details change accordingly. Networks section A/B also changes its separate lab room from Lab 1 to Lab 2.
-4. For a clash demonstration, choose Programming C and Mathematics A (both Sunday/Tuesday 10:45–12:15). Finalize is disabled. Resolve by choosing Programming B and Mathematics B; use Networks B and Communication A for a valid three-day routine.
-5. Save as active final routine. Open Home and Navigate to view the automatic building/floor detection and previous-class-based walking steps. For example, room `3201` is interpreted as Annex 3, Floor 2 (stairs); `9201` as Annex 9, Floor 2 (lift); and both `DS3201` and `DN4102` as Building D.
-6. In Commute, compare 5 baseline days to this 3-day routine, using 120 minutes and BDT 150 per round trip. The example yields 4 hours and BDT 300 saved per week, or 64 hours and BDT 4,800 over 16 teaching weeks.
-7. Open Routine → Weekly table / PNG to export the final routine when html2canvas is available.
+- Save multiple generated schedules as separate drafts.
+- Draft weekly views and the pre-finalization editor show all eligible same-time section alternatives, including section, count, room, and faculty details when available.
+- Edit the section actually registered for each course before activating a routine.
+- Conflict checks prevent finalizing overlapping or invalid meeting times.
+- Activate one final routine independently of saved drafts. The active routine reflects the exact selected sections; draft views retain their available alternatives.
+- Routine drafts, active routine, and related settings are saved in browser LocalStorage on the same browser and device. There is no cloud synchronization.
 
-**Demo courses, instructors, room numbers and test directory entries are fictional.** They are not AIUB's official course offering or room directory.
+### Home dashboard
+
+- Shows today's classes and the next/current class based on the active final routine and Asia/Dhaka campus time.
+- Shows a next-class countdown and current-class progress when applicable.
+- Calculates an estimated leave time from the manually entered one-way travel time plus a fixed 10-minute safety buffer.
+- If commute time has not been entered, the dashboard asks the user to enter it on the Commute page.
+- The dashboard does not use GPS, live traffic, or Google Maps ETA.
+
+### Campus navigation
+
+- Infers a building and floor from supported room-code formats.
+- Shows previous-class-to-next-class walking guidance, including stairs/lift instructions based on the project's configured room-code rules.
+- Provides room lookup for rooms in the active routine.
+- This is rule-based guidance, not a verified indoor map, GPS navigation, or surveyed campus route. Follow campus signs where exact paths are not mapped.
+
+### Manual commute calculator
+
+- Each user enters **Single-trip travel (minutes)** and **Single-trip cost (BDT)**.
+- The selected routine is used to calculate campus days, weekly travel time, and weekly travel cost (two one-way trips per campus day).
+- A fixed 10-minute safety buffer is added when calculating the Home dashboard's suggested departure time.
+- The old baseline-days, teaching-weeks, and weekly/term savings fields are not part of the current Commute page.
+- Commute inputs are stored locally in the current browser/device.
+
+### PWA installation and offline support
+
+- Installable from a supported browser as **AIUB CampusFlow**, with a standalone app display and custom icons.
+- Android: open the HTTPS site in Chrome and use **Install app** / **Add to Home screen**.
+- iPhone/iPad: open the HTTPS site in Safari, tap **Share → Add to Home Screen → Add**.
+- A service worker caches the app shell and static files. CDN libraries are cached after first successful load.
+- First visit and initial installation require an internet connection. Some functions, such as Excel import and PNG export, may need their CDN libraries to have been loaded online before offline use.
+- LocalStorage data is not synchronized between devices. Clearing browser/site data can remove saved routines and commute settings.
+
+### Battery and performance behavior
+
+- No GPS tracking, live route polling, push notifications, or background sync is used.
+- The Home and Navigate views use a one-shot refresh timer only while the PWA is visible and one of those views is active. The timer is cancelled when the page is hidden.
+- Commute input persistence is debounced to avoid writing to LocalStorage on every keystroke; pending changes are flushed when leaving or hiding the page.
+- Static resources use cache-first service-worker handling; the HTML navigation remains network-first with an offline fallback.
+- These code-level optimizations reduce unnecessary work, but actual battery and temperature behavior must be checked on real devices.
+
+## Suggested test flow
+
+1. Open Planner and upload `demo-data.csv` or an official course-offering file.
+2. Select courses, configure count filters and ranking preferences, and generate schedules.
+3. Save a schedule as a draft and open Routine to inspect the draft's weekly view and same-time alternatives.
+4. Edit the registered sections, resolve any clashes, and activate the final routine.
+5. Open Home to check today's classes, next/current class, countdown, progress, and leave-time estimate.
+6. Open Navigate to inspect room lookup and previous-to-next-class guidance.
+7. Open Commute and enter a single-trip travel time and cost. Confirm the selected routine's weekly totals and Home departure estimate.
+8. Test PWA installation from the HTTPS GitHub Pages URL. After the first online visit, test the cached app shell offline.
+
+**Demo courses, instructors, room numbers, and test directory entries are fictional.** They are not AIUB's official course offering or room directory.
 
 ## Data format
 
-The original importer recognizes common headers, including Course Code, Course Name, Section, Class ID, Type, Day, Time (or Start Time and End Time), Faculty, Room, Status, Count. Repeated meeting rows with the same Class ID within a course are combined. Where IDs are absent, rows with the same explicit section within a course are combined. Use separate class IDs for genuinely different alternatives. Day abbreviations SU/M/T/W/R/F/S and full English weekday names are supported. Use explicit 24-hour times or AM/PM at both ends. The first Excel worksheet is used. Review imported rows and meeting formats before finalizing a routine.
+The importer recognizes common headers such as Course Code, Course Name, Section, Class ID, Type, Day, Time (or Start Time and End Time), Faculty, Room, Status, and Count. Repeated meeting rows with the same Class ID within a course are combined. Where IDs are absent, rows with the same explicit section within a course are combined. Use separate class IDs for genuinely different alternatives. Day abbreviations SU/M/T/W/R/F/S and full English weekday names are supported. Use explicit 24-hour times or AM/PM at both ends. The first Excel worksheet is used. Review imported rows and meeting formats before finalizing a routine.
 
-## Files
+## Main files
 
-- `index.html`: original planner and new page structure
-- `app.js`: original scheduler with validation, import and ranking improvements
-- `campusflow.js`: dashboard, persistence, final routine editor, directory, commute and sample data
-- `style.css`: original styling plus responsive CampusFlow theme
-- `demo-data.csv`: fictional data for testing
-- `assets/banner.png`: retained original project asset
-- `TESTING.md`: checks performed and remaining verification
-- `NAVIGATION-LOGIC.md`: room-code parsing and walking-direction rules
-- `tests/navigation.test.cjs`: automated room parsing, route and previous-class tests (run with `node --test tests/navigation.test.cjs`)
+- `index.html` — app structure, page markup, PWA manifest and install UI.
+- `style.css` — responsive layout, themes, and visual styling.
+- `app.js` — course import, section filtering, schedule generation, ranking, and weekly timetable.
+- `campusflow.js` — dashboard, routine editor, navigation, manual commute, LocalStorage, and performance-aware refresh.
+- `planner-ui.js` — Planner stepper and presentation controls.
+- `pwa.js` — install prompt/instructions and service-worker registration.
+- `manifest.webmanifest` — PWA name, icons, scope, and standalone display settings.
+- `service-worker.js` — app-shell caching, offline fallback, and static-resource caching (`v1.1.0`).
+- `icons/` — app icons for Android, maskable PWA display, and Apple Home Screen.
+- `demo-data.csv` — fictional course data for testing.
+- `tests/navigation.test.cjs` — automated navigation-rule tests.
 
+## Documentation
 
-
-## Manual commute settings
-- Users enter their single-trip travel time (minutes) and single-trip cost (BDT) on the Commute page.
-- The values are saved locally in the browser.
-- Weekly travel time and cost are calculated from the selected routine's campus days, with two one-way journeys per campus day.
-- The Home dashboard calculates the suggested leave time using the entered one-way travel time plus a fixed 10-minute safety buffer.
-- No GPS permission, Google Routes API, API key, or backend server is needed.
+- `PWA-INSTALL-GUIDE.md` — install and offline instructions.
+- `MAXIMUM-PERFORMANCE-UPDATE.md` — current performance changes.
+- `MANUAL-COMMUTE-RESTORE.md` — current manual commute behavior.
+- `NAVIGATION-LOGIC.md` — room parsing and walking-guidance rules.
+- `TESTING.md` — executed checks and remaining real-device verification.
+- Other `*-UPDATE.md` and `*-FIX.md` files are historical change notes. Where an older note describes a superseded feature, this README and the latest update note describe the current behavior.

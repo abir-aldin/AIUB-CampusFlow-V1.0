@@ -1,22 +1,19 @@
-# Create Schedule Regression Fix
+# Create Schedule Regression Fix — Historical Change Note
 
-## Root cause
-The Live Smart Commute update removed the old `#travelMinutes` input from the Commute page. However, `app.js` still read `$('travelMinutes').value` while building the schedule-generation key. Since the element no longer existed, clicking Create Schedule raised a JavaScript TypeError before results could be generated.
+> **Status:** This note records an earlier Live Smart Commute regression. The current release no longer uses Google Routes, GPS, or a backend; manual commute settings have been restored. See `MANUAL-COMMUTE-RESTORE.md` and `README.md` for current behavior.
 
-## Fix
+## Earlier root cause
+An earlier Live Smart Commute update removed the old `#travelMinutes` input while the scheduler still referenced it in the schedule-generation key. That stale DOM reference could throw a JavaScript error when Create Schedule was clicked.
+
+## Earlier fix
 - Removed the stale DOM dependency from the generation key.
-- Added a safe getter shared by `app.js` and `campusflow.js`.
-- Balanced ranking now uses the latest available Live Smart Commute duration.
-- If no live route has been fetched yet, commute weighting is neutral (0) rather than reading a missing input or assuming an arbitrary travel time.
+- Added a safe commute-duration getter shared by `app.js` and `campusflow.js`.
+- Balanced ranking used the available commute duration and treated a missing value as neutral.
 
-## Preserved
-- Scheduler search and section-selection algorithm.
-- Live Smart Commute UI, GPS detection, manual refresh and 10-minute buffer.
-- Existing Planner stepper, Routine sections fix and original Weekly Table.
-- Dashboard, navigation, dark mode, modal/toast/undo and LocalStorage behavior.
-- Secure Google Routes backend setup.
+## Current state
+- The Commute page now uses user-entered single-trip travel time and single-trip cost.
+- `app.js` reads the manual commute time through the shared getter for balanced ranking.
+- No Google Routes API key, GPS detection, live refresh, or backend server is required.
 
-## Validation
-- JavaScript syntax checks passed for app.js, campusflow.js, planner-ui.js, commute-config.js and server/index.js.
-- Static regression assertions confirm the removed `#travelMinutes` input is no longer referenced by `app.js`.
-- Real Excel/browser regression testing is still required.
+## Validation history
+This historical regression fix was syntax-checked when created. For the current release, see `MAXIMUM-PERFORMANCE-UPDATE.md` and `TESTING.md` for the latest validation record.

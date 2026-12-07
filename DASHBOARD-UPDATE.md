@@ -1,18 +1,18 @@
 # AIUB CampusFlow — Dashboard Update
 
-## Included
-- Next-class countdown based on the active final routine and Asia/Dhaka campus time.
-- Current-class progress bar with elapsed percentage and remaining time.
-- Prominent estimated departure time based on configured round-trip travel duration (half used as one-way estimate).
-- Responsive dashboard styling for desktop and mobile.
+## Current behavior
+- Shows today's classes, next/current class, and campus-day information from the active final routine using Asia/Dhaka campus time.
+- Shows a next-class countdown and current-class progress when a class is in progress.
+- Calculates the suggested departure time using the user's manually entered **single-trip travel time + 10-minute safety buffer**.
+- If no single-trip travel time has been entered, the dashboard prompts the user to enter it on the Commute page instead of inventing an ETA.
+- No GPS, Google Maps, live traffic, or background location service is used.
+- Dashboard information is refreshed when the app first loads, when it returns to the foreground, and by a one-shot timer while the Home page is visible.
 
 ## Preserved
-- The previously tested Planner UI update.
-- Existing routine saving, editing, LocalStorage, navigation, commute, and scheduler logic.
-- The original weekly timetable/list presentation from the Planner UI package. The experimental weekly grid update is not included.
-- `app.js` and `planner-ui.js` are unchanged.
+- Planner and schedule-generation behavior.
+- Routine saving, editing, LocalStorage, navigation, and manual Commute settings.
+- The original weekly timetable/list presentation.
 
-## Notes
-- Dashboard countdown and progress use the existing one-minute Home-page refresh cycle.
-- Departure time is an estimate based on configured travel duration, not live traffic data.
-- JavaScript syntax validation is performed before delivery; test with the user's actual active final routine on desktop and mobile.
+## Verification notes
+- Departure time is an estimate based on a user-entered travel duration, not live traffic.
+- Real-device behavior and the user's actual active routine should be checked on desktop and mobile.
