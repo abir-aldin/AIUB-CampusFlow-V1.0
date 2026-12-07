@@ -4,11 +4,13 @@ const dayNames={SU:'Sunday',M:'Monday',T:'Tuesday',W:'Wednesday',R:'Thursday',F:
 const dayOrder=Object.keys(dayNames);
 const clone=x=>JSON.parse(JSON.stringify(x));
 let storageFailed=false;
-let state={drafts:[],active:null,directory:[],theme:'light',commute:{travelMinutes:null,travelCost:null,singleTrip:true,safetyBuffer:10}};
+let state={drafts:[],active:null,directory:[],theme:'light',commute:{travelMinutes:null,travelCost:null,singleTrip:true,safetyBuffer:10,manualEntryVersion:1}};
 try{
   const data=JSON.parse(localStorage.getItem(CF_KEY)||'null');
-  if(data&&Array.isArray(data.drafts)){
+  if(data&&typeof data==='object'){
     const savedCommute={...(data.commute||{})};
+
+    // Migrate older round-trip values to the current single-trip format once.
     if(savedCommute.singleTrip!==true){
       if(savedCommute.travelMinutes!==null&&savedCommute.travelMinutes!==undefined&&Number.isFinite(Number(savedCommute.travelMinutes))){
         savedCommute.travelMinutes=Math.max(0,Number(savedCommute.travelMinutes)/2);
@@ -16,20 +18,25 @@ try{
       if(savedCommute.travelCost!==null&&savedCommute.travelCost!==undefined&&Number.isFinite(Number(savedCommute.travelCost))){
         savedCommute.travelCost=Math.max(0,Number(savedCommute.travelCost)/2);
       }
-      savedCommute.singleTrip=true;
     }
-    // A previous Google route snapshot is not treated as a user-entered manual value.
-    if(savedCommute.routeUpdatedAt){
-      savedCommute.travelMinutes=null;
-      savedCommute.travelCost=null;
-    }
-    delete savedCommute.routeMode;
-    delete savedCommute.routeDistanceMeters;
-    delete savedCommute.routeUpdatedAt;
-    delete savedCommute.routeLabel;
-    delete savedCommute.routeOptions;
-    delete savedCommute.googleMapsUrl;
-    state={...state,...data,commute:{...state.commute,...savedCommute,singleTrip:true,safetyBuffer:10}};
+
+    // Keep the user's saved time/cost, but discard obsolete live-Google route metadata.
+    const commute={
+      travelMinutes:savedCommute.travelMinutes===null||savedCommute.travelMinutes===undefined||savedCommute.travelMinutes===''?null:(Number.isFinite(Number(savedCommute.travelMinutes))?Math.max(0,Number(savedCommute.travelMinutes)):null),
+      travelCost:savedCommute.travelCost===null||savedCommute.travelCost===undefined||savedCommute.travelCost===''?null:(Number.isFinite(Number(savedCommute.travelCost))?Math.max(0,Number(savedCommute.travelCost)):null),
+      singleTrip:true,
+      safetyBuffer:10,
+      manualEntryVersion:1
+    };
+
+    state={
+      ...state,
+      ...data,
+      drafts:Array.isArray(data.drafts)?data.drafts:[],
+      active:data.active||null,
+      directory:Array.isArray(data.directory)?data.directory:[],
+      commute
+    };
     try{localStorage.setItem(CF_KEY,JSON.stringify(state));}catch(e){storageFailed=true;}
   }
 }catch(e){storageFailed=true;}
@@ -134,7 +141,19 @@ window.cfConfirm=cfConfirm;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&dialogResolver){e.preventDefault();finishDialog(false);}
 });
-function persist(){try{localStorage.setItem(CF_KEY,JSON.stringify(state));storageFailed=false;return true;}catch(e){storageFailed=true;notify('Browser storage unavailable or full. Changes are available until you close this page.');return false;}}
+function persist(){
+  try{
+    const serialized=JSON.stringify(state);
+    localStorage.setItem(CF_KEY,serialized);
+    if(localStorage.getItem(CF_KEY)!==serialized)throw new Error('LocalStorage verification failed');
+    storageFailed=false;
+    return true;
+  }catch(e){
+    storageFailed=true;
+    notify('This browser could not save CampusFlow data. Use the normal browser window (not private mode) and allow site storage.');
+    return false;
+  }
+}
 function savedNotice(text){if(persist())notify(text);}
 function offeringLoaded(filename){offeringName=filename;}
 function go(page){currentPage=page;document.querySelectorAll('.cf-page').forEach(el=>el.classList.toggle('hidden',el.id!==page+'Page'));document.querySelectorAll('.bottom-nav button').forEach(b=>{const on=b.dataset.go===page;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});refresh();window.scrollTo(0,0);}
@@ -593,6 +612,14 @@ function renderCommute(){
   const costInput=$('travelCost');
   if(document.activeElement!==travelInput) travelInput.value=state.commute.travelMinutes??'';
   if(document.activeElement!==costInput) costInput.value=state.commute.travelCost??'';
+
+  const status=$('commuteSaveStatus');
+  if(status){
+    const hasSaved=state.commute.travelMinutes!==null||state.commute.travelCost!==null;
+    status.textContent=storageFailed
+      ? 'Browser storage is unavailable. Your entries may not survive refresh.'
+      : hasSaved?'Your commute details are saved on this device.':'Enter your details; they will save automatically on this device.';
+  }
   updateCommute();
 }
 function saveCommuteSettings(){
@@ -600,14 +627,20 @@ function saveCommuteSettings(){
   const costRaw=$('travelCost').value.trim();
   const travelValue=travelRaw===''?null:Number(travelRaw);
   const costValue=costRaw===''?null:Number(costRaw);
+
+  // Rebuild this object instead of spreading the old live-route state.
+  // This deliberately removes leftover live-route fields from previous experiments.
   state.commute={
-    ...state.commute,
     travelMinutes:travelValue===null?null:(Number.isFinite(travelValue)?Math.max(0,travelValue):null),
     travelCost:costValue===null?null:(Number.isFinite(costValue)?Math.max(0,costValue):null),
     singleTrip:true,
-    safetyBuffer:COMMUTE_BUFFER_MINUTES
+    safetyBuffer:COMMUTE_BUFFER_MINUTES,
+    manualEntryVersion:1
   };
-  persist();
+
+  const saved=persist();
+  const status=$('commuteSaveStatus');
+  if(status)status.textContent=saved?'Saved on this device ✓':'Could not save. Check browser site-storage settings.';
   updateCommute();
   renderDashboard();
 }
@@ -651,10 +684,63 @@ $('travelMinutes').addEventListener('input',saveCommuteSettings);
 $('travelCost').addEventListener('input',saveCommuteSettings);
 $('travelMinutes').addEventListener('change',saveCommuteSettings);
 $('travelCost').addEventListener('change',saveCommuteSettings);
+$('travelMinutes').addEventListener('blur',saveCommuteSettings);
+$('travelCost').addEventListener('blur',saveCommuteSettings);
 $('commuteRoutine').onchange=updateCommute;
-function refresh(){renderDashboard();renderRoutines();renderNavigation();renderCommute();}
-// Fictional data: identical structure to an upload; no official courses/rooms implied.
-refresh();if(storageFailed)notify('Browser storage could not be read.');
+// Shared with app.js: the scheduler's Balanced ranking reads the user's manual one-way commute time.
+window.CF_getCommuteTravelMinutes=function(){
+  const value=Number(state.commute?.travelMinutes);
+  return Number.isFinite(value)&&value>0?value:0;
+};
+
+
+// Mobile browsers may background or discard a tab quickly; commit the current input values first.
+function saveCommuteBeforeLeaving(){
+  const travel=$('travelMinutes');
+  const cost=$('travelCost');
+  if(travel&&cost)saveCommuteSettings();
+}
+window.addEventListener('pagehide',saveCommuteBeforeLeaving);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')saveCommuteBeforeLeaving();
+});
+
+function refresh(){
+  renderDashboard();
+  renderRoutines();
+  renderNavigation();
+  renderCommute();
+}
+let campusFlowInitialised=false;
+function initializeCampusFlow(){
+  try{
+    refresh();
+    campusFlowInitialised=true;
+    if(storageFailed)notify('Browser storage is unavailable. Changes may not survive refresh.');
+  }catch(error){
+    console.error('CampusFlow initial render failed:',error);
+    notify('Some dashboard information could not load. Tap Home to retry and check the browser console.');
+  }
+}
+// Wait until every page element and script is ready before the first dashboard render.
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',initializeCampusFlow,{once:true});
+}else{
+  requestAnimationFrame(initializeCampusFlow);
+}
+// Mobile browsers may restore pages from memory without a full reload.
+window.addEventListener('pageshow',()=>{
+  if(campusFlowInitialised){
+    try{refresh();}catch(error){console.error('CampusFlow pageshow refresh failed:',error);}
+  }else{
+    initializeCampusFlow();
+  }
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&currentPage==='home'){
+    try{renderDashboard();}catch(error){console.error('CampusFlow visibility refresh failed:',error);}
+  }
+});
 setInterval(()=>{if(currentPage==='home')renderDashboard();if(currentPage==='navigate'&&document.activeElement?.id!=='roomSelect')renderNavigation();},60000);
 
 // Expose read-only navigation helpers for diagnostics and testing.
