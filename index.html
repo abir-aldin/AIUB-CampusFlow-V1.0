@@ -40,12 +40,22 @@
 })();
 </script>
 
+
+<meta name="theme-color" content="#17233e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CampusFlow">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+
 <title>AIUB CampusFlow</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-<header><div class="brand-mark">CF</div><div><b>AIUB CampusFlow</b><small>Plan smart. Move smart.</small></div><button id="themeToggle" type="button" aria-label="Toggle color theme">☾ Theme</button></header>
+<header><div class="brand-mark">CF</div><div><b>AIUB CampusFlow</b><small>Plan smart. Move smart.</small></div><button id="installAppBtn" class="install-app-btn" type="button" aria-label="Install AIUB CampusFlow">＋ Install</button><button id="themeToggle" type="button" aria-label="Toggle color theme">☾ Theme</button></header>
 <main>
 <section id="homePage" class="cf-page">
   <div class="hero"><span class="eyebrow">YOUR CAMPUS COMPANION</span><h1>Make every campus day count.</h1><p>Plan classes, reduce unnecessary trips and find your next classroom.</p><button data-go="planner" class="primary">Build a schedule →</button></div>
@@ -288,9 +298,23 @@
   </div>
 </div>
 
+
+<!-- PWA install help -->
+<div id="pwaInstallModal" class="pwa-install-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pwaInstallTitle">
+  <div class="pwa-install-backdrop" data-close-pwa-install></div>
+  <div class="pwa-install-panel">
+    <button id="closePwaInstall" class="pwa-install-close" type="button" aria-label="Close install instructions">&times;</button>
+    <div class="pwa-install-icon"><img src="./icons/icon-192.png" alt="" width="58" height="58"></div>
+    <span class="eyebrow">INSTALL CAMPUSFLOW</span>
+    <h2 id="pwaInstallTitle">Add CampusFlow to your phone</h2>
+    <div id="pwaInstallInstructions" class="pwa-install-instructions"></div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="app.js"></script>
 <script src="campusflow.js"></script>
 <script src="planner-ui.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>
