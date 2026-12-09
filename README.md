@@ -1,5 +1,14 @@
-# AIUB CampusFlow
+## Live Application
 
+**Project Name:** AIUB CampusFlow
+
+**Live Website:** [Open AIUB CampusFlow]https://abir-aldin.github.io/AIUB-CampusFlow-V1.0/
+
+**Source Code:** Available in this GitHub Repository.
+
+**Tagline:** Plan Smart. Move Smart.
+
+# AIUB CampusFlow
 **Plan smart. Move smart.**
 
 AIUB CampusFlow is a mobile-first campus planning website and installable Progressive Web App (PWA). It combines course schedule generation, routine management, campus room guidance, and a manual commute calculator.
