@@ -2,7 +2,7 @@
 
 **Project Name:** AIUB CampusFlow
 
-**Live Website:** [Open AIUB CampusFlow]https://abir-aldin.github.io/AIUB-CampusFlow-V1.0/
+**Live Website:** https://abir-aldin.github.io/AIUB-CampusFlow-V1.0/
 
 **Source Code:** Available in this GitHub Repository.
 
